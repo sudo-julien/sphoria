@@ -1,0 +1,22 @@
+RewriteEngine On
+RewriteBase /
+
+# Bloqueos directos
+RewriteRule ^app/ - [F,L]
+RewriteRule ^vendor/ - [F,L]
+RewriteRule ^storage/ - [F,L]
+
+# Servir archivos/directorios reales (assets, uploads)
+RewriteCond %{REQUEST_URI} ^/(assets|uploads)/ [OR]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Todo a index.php
+RewriteRule ^ index.php [QSA,L]
+
+# Errores controlados por la app
+ErrorDocument 404 /index.php
+ErrorDocument 500 /index.php
+
+Options -Indexes

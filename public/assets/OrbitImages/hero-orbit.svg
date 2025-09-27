@@ -1,0 +1,24 @@
+<svg width="120" height="120" viewBox="0 0 120 120" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Orbit base -->
+  <circle cx="60" cy="60" r="45" fill="url(#heroGradient)" stroke="url(#heroStroke)" stroke-width="3"/>
+  <!-- Capa de superhéroe -->
+  <path d="M30 55 Q60 40 90 55 L85 75 Q60 85 35 75 Z" fill="#dc2626" opacity="0.9"/>
+  <!-- Cara -->
+  <circle cx="50" cy="50" r="3" fill="#1e293b"/>
+  <circle cx="70" cy="50" r="3" fill="#1e293b"/>
+  <path d="M50 65 Q60 75 70 65" stroke="#1e293b" stroke-width="2" fill="none"/>
+  <!-- Brillo -->
+  <ellipse cx="45" cy="35" rx="8" ry="6" fill="rgba(255,255,255,0.4)"/>
+  
+  <defs>
+    <linearGradient id="heroGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="50%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="heroStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+</svg>

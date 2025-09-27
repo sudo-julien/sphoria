@@ -1,0 +1,28 @@
+<svg width="80" height="80" viewBox="0 0 80 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <!-- Orbit base -->
+  <circle cx="40" cy="40" r="32" fill="url(#postGradient)" stroke="url(#postStroke)" stroke-width="2"/>
+  <!-- Cara -->
+  <circle cx="35" cy="32" r="2" fill="#1e293b"/>
+  <circle cx="45" cy="32" r="2" fill="#1e293b"/>
+  <path d="M35 40 Q40 45 45 40" stroke="#1e293b" stroke-width="1.5" fill="none"/>
+  <!-- Documento/Post -->
+  <rect x="25" y="50" width="30" height="22" rx="3" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1"/>
+  <!-- Líneas del texto -->
+  <line x1="30" y1="56" x2="50" y2="56" stroke="#64748b" stroke-width="1"/>
+  <line x1="30" y1="60" x2="48" y2="60" stroke="#64748b" stroke-width="1"/>
+  <line x1="30" y1="64" x2="45" y2="64" stroke="#64748b" stroke-width="1"/>
+  <!-- Pluma escribiendo -->
+  <path d="M50 48 L45 53 M50 48 L52 46" stroke="#f59e0b" stroke-width="2" fill="none"/>
+  <circle cx="52" cy="46" r="2" fill="#fbbf24"/>
+  
+  <defs>
+    <linearGradient id="postGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="postStroke" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#059669"/>
+    </linearGradient>
+  </defs>
+</svg>

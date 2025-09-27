@@ -1,0 +1,25 @@
+RewriteEngine On
+RewriteBase /
+
+# Bloqueo de carpetas internas
+RewriteRule ^app/ - [F,L]
+RewriteRule ^vendor/ - [F,L] 
+RewriteRule ^storage/ - [F,L]
+
+# Sirve estáticos tal cual
+RewriteCond %{REQUEST_URI} ^/(assets|uploads)/ [OR]
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Enruta todo lo demás al front controller real
+RewriteRule ^ index.php [QSA,L]
+
+# Errores al front controller (NO /public/index.php)
+ErrorDocument 404 /index.php
+ErrorDocument 500 /index.php
+
+# Seguridad (Apache 2.4)
+<FilesMatch "\.(env|config|sql)$">Require all denied</FilesMatch>
+<FilesMatch "^(bootstrap|db|helpers|router)\.php$">Require all denied</FilesMatch>
+Options -Indexes

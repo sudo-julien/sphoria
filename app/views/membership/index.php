@@ -76,7 +76,7 @@ function badge_membership(?string $m): string {
 
         <div id="plan-cards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
             <article class="plan-card glass-card p-6 flex flex-col border-amber-500/50 hover:border-amber-400 animate-on-scroll" data-plan="gold" style="transition-delay: 100ms;">
-                <img src="/app/img/orbit/Gold-Orbit.svg" class="h-24 mx-auto mb-4" alt="Membresía Gold">
+                <img src="<?= e(asset('img/Orbit/Gold-Orbit.svg')) ?>" class="h-24 mx-auto mb-4" alt="Membresía Gold">
                 <h3 class="text-2xl font-bold text-center text-amber-300">GOLD</h3>
                 <p class="text-slate-400 text-center text-sm mb-6">El balance perfecto entre velocidad y estilo.</p>
                 <div class="text-center mb-6"><span class="text-5xl font-bold text-white">$<span class="price">—</span></span><span class="text-slate-400">/mes</span></div>
@@ -91,7 +91,7 @@ function badge_membership(?string $m): string {
 
             <article class="plan-card glass-card p-6 flex flex-col border-sky-500/50 hover:border-sky-400 animate-on-scroll ring-2 ring-sky-400 shadow-2xl shadow-sky-500/20" data-plan="diamond" style="transition-delay: 200ms;">
                 <div class="text-center mb-4"><span class="px-3 py-1 text-xs font-bold text-sky-900 bg-sky-300 rounded-full">MÁS POPULAR</span></div>
-                <img src="/app/img/orbit/Diamon-Orbit.svg" class="h-24 mx-auto mb-4" alt="Membresía Diamond">
+                <img src="<?= e(asset('img/Orbit/Diamon-Orbit.svg')) ?>" class="h-24 mx-auto mb-4" alt="Membresía Diamond">
                 <h3 class="text-2xl font-bold text-center text-sky-300">DIAMOND</h3>
                 <p class="text-slate-400 text-center text-sm mb-6">Para creadores y usuarios que exigen la máxima velocidad.</p>
                 <div class="text-center mb-6"><span class="text-5xl font-bold text-white">$<span class="price">—</span></span><span class="text-slate-400">/mes</span></div>
@@ -105,7 +105,7 @@ function badge_membership(?string $m): string {
             </article>
 
             <article class="plan-card glass-card p-6 flex flex-col border-slate-500/50 hover:border-slate-400 animate-on-scroll" data-plan="platinum" style="transition-delay: 300ms;">
-                <img src="/app/img/orbit/Platinium-Orbit.svg" class="h-24 mx-auto mb-4" alt="Membresía Platinum">
+                <img src="<?= e(asset('img/Orbit/Platino-Orbit.svg')) ?>" class="h-24 mx-auto mb-4" alt="Membresía Platinum">
                 <h3 class="text-2xl font-bold text-center text-slate-300">PLATINUM</h3>
                 <p class="text-slate-400 text-center text-sm mb-6">El máximo estatus con un estilo único y elegante.</p>
                 <div class="text-center mb-6"><span class="text-5xl font-bold text-white">$<span class="price">—</span></span><span class="text-slate-400">/mes</span></div>

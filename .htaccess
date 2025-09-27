@@ -6,8 +6,15 @@ RewriteRule ^app/ - [F,L]
 RewriteRule ^vendor/ - [F,L]
 RewriteRule ^storage/ - [F,L]
 
-# Servir archivos/directorios reales (assets, uploads)
-RewriteCond %{REQUEST_URI} ^/(assets|uploads)/ [OR]
+# Servir assets desde public/assets
+RewriteCond %{REQUEST_URI} ^/assets/(.*)$
+RewriteRule ^assets/(.*)$ public/assets/$1 [L]
+
+# Servir uploads desde public/uploads
+RewriteCond %{REQUEST_URI} ^/uploads/(.*)$
+RewriteRule ^uploads/(.*)$ public/uploads/$1 [L]
+
+# Servir archivos/directorios reales
 RewriteCond %{REQUEST_FILENAME} -f [OR]
 RewriteCond %{REQUEST_FILENAME} -d
 RewriteRule ^ - [L]

@@ -38,7 +38,7 @@ if (!function_exists('url')) {
 
 <div class="mx-auto max-w-7xl px-4">
     <header class="text-center my-12">
-        <img src="/app/img/orbit/Votacion-Orbit.svg" class="h-24 mx-auto mb-4" alt="Icono de Encuesta">
+        <img src="<?= e(asset('img/Orbit/Votacion-Orbit.svg')) ?>" class="h-24 mx-auto mb-4" alt="Icono de Encuesta">
         <h1 class="text-5xl font-bold text-white">Crea una Nueva Encuesta</h1>
         <p class="mt-4 text-lg text-slate-400 max-w-2xl mx-auto">Mide el pulso de la comunidad, genera debate y toma decisiones de forma colectiva.</p>
     </header>

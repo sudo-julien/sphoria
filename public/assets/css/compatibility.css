@@ -1,0 +1,253 @@
+/**
+ * Sphoria - Fallbacks de Compatibilidad CSS
+ * Soluciones para navegadores antiguos (IE, Safari antiguo, etc.)
+ */
+
+/* =============================================================================
+   FALLBACKS PARA INTERNET EXPLORER
+   ============================================================================= */
+
+/* Flexbox fallbacks para IE < 11 */
+.flex {
+    display: -ms-flexbox; /* IE 10 */
+    display: -webkit-flex; /* Safari 6.1+ */
+    display: flex;
+}
+
+.flex-col {
+    -ms-flex-direction: column;
+    -webkit-flex-direction: column;
+    flex-direction: column;
+}
+
+.items-center {
+    -ms-flex-align: center;
+    -webkit-align-items: center;
+    align-items: center;
+}
+
+.justify-center {
+    -ms-flex-pack: center;
+    -webkit-justify-content: center;
+    justify-content: center;
+}
+
+.justify-between {
+    -ms-flex-pack: justify;
+    -webkit-justify-content: space-between;
+    justify-content: space-between;
+}
+
+/* Gap fallback para IE */
+.gap-2 > * + * { margin-left: 0.5rem; }
+.gap-3 > * + * { margin-left: 0.75rem; }
+.gap-4 > * + * { margin-left: 1rem; }
+.gap-6 > * + * { margin-left: 1.5rem; }
+
+/* Flex-direction column gap */
+.flex-col.gap-2 > * + * { margin-top: 0.5rem; margin-left: 0; }
+.flex-col.gap-3 > * + * { margin-top: 0.75rem; margin-left: 0; }
+.flex-col.gap-4 > * + * { margin-top: 1rem; margin-left: 0; }
+
+/* Position sticky fallback */
+.sticky {
+    position: -webkit-sticky;
+    position: sticky;
+}
+
+/* Para IE, usar position: fixed como fallback */
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+    .sticky {
+        position: fixed;
+        top: 0;
+        width: 100%;
+        z-index: 50;
+    }
+}
+
+/* Backdrop-filter fallback */
+.backdrop-blur-sm {
+    -webkit-backdrop-filter: blur(4px);
+    backdrop-filter: blur(4px);
+    /* Fallback para navegadores sin soporte */
+    background-color: rgba(0, 0, 0, 0.5);
+}
+
+.backdrop-blur-xl {
+    -webkit-backdrop-filter: blur(24px);
+    backdrop-filter: blur(24px);
+    background-color: rgba(0, 0, 0, 0.3);
+}
+
+/* Filter fallback */
+.filter {
+    -webkit-filter: blur(150px);
+    filter: blur(150px);
+}
+
+/* Appearance fallback */
+input[type="search"] {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+
+button {
+    -webkit-appearance: none;
+    -moz-appearance: none;
+    appearance: none;
+}
+
+/* Font family fallback para IE */
+body, html {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* Will-change fallback - remover para IE */
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+    .aurora-shape {
+        will-change: auto;
+    }
+}
+
+/* Outline-offset fallback */
+.focus\:outline-offset-2:focus {
+    outline-offset: 2px;
+    /* IE fallback */
+    outline: 2px solid #00BFFF;
+    outline-style: dotted;
+}
+
+/* Pointer-events fallback para IE < 11 */
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+    .pointer-events-none {
+        /* IE fallback: usar visibility hidden en lugar de pointer-events */
+        visibility: hidden;
+    }
+}
+
+/* Resize fallback */
+.resize {
+    resize: both;
+    /* IE no soporta resize, no hay fallback necesario */
+}
+
+/* Scroll-behavior fallback */
+html {
+    scroll-behavior: smooth;
+}
+
+/* IE fallback con JavaScript requerido */
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+    html {
+        scroll-behavior: auto;
+    }
+}
+
+/* Tab-size fallback */
+pre, code {
+    -moz-tab-size: 4;
+    -o-tab-size: 4;
+    tab-size: 4;
+}
+
+/* Font-variation-settings fallback */
+.font-variation-normal {
+    font-variation-settings: normal;
+    /* Fallback para navegadores sin soporte */
+    font-weight: 400;
+}
+
+/* =============================================================================
+   MEJORAS DE WEBKIT
+   ============================================================================= */
+
+/* Webkit text size adjust */
+html {
+    -webkit-text-size-adjust: 100%;
+    -ms-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+/* =============================================================================
+   GLASS EFFECT FALLBACKS
+   ============================================================================= */
+
+.glass-card {
+    background: rgba(22, 21, 35, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+
+    /* Modern browsers */
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+
+    /* Fallback para navegadores antiguos */
+    background: rgba(22, 21, 35, 0.85);
+}
+
+/* Si no hay soporte para backdrop-filter, usar background más opaco */
+@supports not (backdrop-filter: blur(12px)) {
+    .glass-card {
+        background: rgba(22, 21, 35, 0.95);
+    }
+
+    .main-header {
+        background-color: rgba(13, 12, 20, 0.95);
+    }
+}
+
+/* =============================================================================
+   GRID FALLBACKS
+   ============================================================================= */
+
+.grid {
+    display: -ms-grid;
+    display: grid;
+}
+
+.grid-cols-2 {
+    -ms-grid-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, 1fr);
+}
+
+.grid-cols-3 {
+    -ms-grid-columns: 1fr 1fr 1fr;
+    grid-template-columns: repeat(3, 1fr);
+}
+
+/* IE Grid fallback con flexbox */
+@media screen and (-ms-high-contrast: active), (-ms-high-contrast: none) {
+    .grid {
+        display: -ms-flexbox;
+        display: flex;
+        -ms-flex-wrap: wrap;
+        flex-wrap: wrap;
+    }
+
+    .grid-cols-2 > * {
+        -ms-flex: 0 0 50%;
+        flex: 0 0 50%;
+    }
+
+    .grid-cols-3 > * {
+        -ms-flex: 0 0 33.333%;
+        flex: 0 0 33.333%;
+    }
+}
+
+/* =============================================================================
+   PRINT STYLES
+   ============================================================================= */
+
+@media print {
+    .aurora-container,
+    .aurora-shape {
+        display: none !important;
+    }
+
+    body {
+        background: white !important;
+        color: black !important;
+    }
+}

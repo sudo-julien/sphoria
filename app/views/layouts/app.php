@@ -30,20 +30,27 @@ $me           = current_user();
     <meta property="og:description" content="<?= e($description) ?>">
     <meta property="og:url" content="<?= e($canonicalUrl) ?>">
     <meta property="og:site_name" content="Sphoria">
-    <meta property="og:image" content="<?= e(asset('img/og-default.png')) ?>">
+    <meta property="og:image" content="<?= e(asset('img/og-default.svg')) ?>">
     <meta name="twitter:card" content="summary_large_image">
 
-    <meta name="theme-color" content="#0D0C14">
-    <link rel="icon" type="image/png" sizes="32x32" href="<?= e(asset('img/favicon-32.png')) ?>">
-    <link rel="icon" type="image/png" sizes="16x16" href="<?= e(asset('img/favicon-16.png')) ?>">
-    <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.png')) ?>">
+    <!-- Theme color (solo para navegadores compatibles) -->
+    <meta name="theme-color" content="#0D0C14" media="(prefers-color-scheme: dark)">
+    <meta name="theme-color" content="#0D0C14" media="(prefers-color-scheme: light)">
+
+    <!-- Favicons sin sizes attribute para IE compatibility -->
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/favicon-32.svg')) ?>">
+    <link rel="icon" type="image/svg+xml" href="<?= e(asset('img/favicon-16.svg')) ?>">
+    <!-- Fallback para navegadores antiguos -->
+    <link rel="shortcut icon" href="<?= e(asset('img/favicon-32.svg')) ?>" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="<?= e(asset('img/apple-touch-icon.svg')) ?>">
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
     <script src="https://cdn.tailwindcss.com"></script>
-    
+    <link rel="stylesheet" href="<?= e(asset('css/compatibility.css')) ?>">
+
     <style>
         :root {
             --color-background: #0D0C14;
@@ -82,7 +89,6 @@ $me           = current_user();
     </style>
     
     <meta name="csrf-token" content="<?= e($csrfToken) ?>">
-    <meta http-equiv="Content-Security-Policy" content="frame-ancestors 'none'; object-src 'none'; base-uri 'self'">
 </head>
 
 <body class="min-h-screen <?= isset($body_class) ? e($body_class) : '' ?>">

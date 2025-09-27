@@ -53,7 +53,7 @@ $popular_posts = $popular_posts ?? $promoted_posts; // Usamos los mismos datos p
         </div>
     </div>
     <div class="relative z-10 mx-auto max-w-4xl px-4">
-        <img src="/app/img/logo.svg" class="mx-auto h-24 mb-8 animate-on-scroll" alt="Logo de Sphoria">
+        <img src="<?= e(asset('img/logo.svg')) ?>" class="mx-auto h-24 mb-8 animate-on-scroll" alt="Logo de Sphoria">
         <h1 class="text-5xl md:text-7xl font-extrabold text-white leading-tight tracking-tighter mb-6 animate-on-scroll" style="transition-delay: 100ms;">
             La Red Social <span class="gradient-text">Construida por la Comunidad</span>
         </h1>
@@ -90,9 +90,9 @@ $popular_posts = $popular_posts ?? $promoted_posts; // Usamos los mismos datos p
             <p class="mt-4 text-lg text-slate-400 max-w-3xl mx-auto">Más que una red social, Sphoria es un conjunto de herramientas para la nueva economía digital.</p>
         </div>
         <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-            <div class="glass-card p-8 text-center animate-on-scroll"><img src="/app/img/orbit/Comunidades-Orbit.svg" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Comunidades Soberanas</h3><p class="text-slate-400">Crea o únete a "Orbits", espacios descentralizados con sus propias reglas y tesorerías.</p></div>
-            <div class="glass-card p-8 text-center animate-on-scroll" style="transition-delay: 150ms;"><img src="/app/img/orbit/Votacion-Orbit.svg" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Gobernanza Real</h3><p class="text-slate-400">Tu voz cuenta. Participa en encuestas que definen el futuro de tus comunidades y de la plataforma.</p></div>
-            <div class="glass-card p-8 text-center animate-on-scroll" style="transition-delay: 300ms;"><img src="/app/img/orbit/Tesoro-Orbit.svg" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Recompensas por Contribuir</h3><p class="text-slate-400">Gana tokens $SPHE por crear contenido de calidad, participar activamente y aportar valor.</p></div>
+            <div class="glass-card p-8 text-center animate-on-scroll"><img src="<?= e(asset('img/Orbit/Comunidades-Orbit.svg')) ?>" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Comunidades Soberanas</h3><p class="text-slate-400">Crea o únete a "Orbits", espacios descentralizados con sus propias reglas y tesorerías.</p></div>
+            <div class="glass-card p-8 text-center animate-on-scroll" style="transition-delay: 150ms;"><img src="<?= e(asset('img/Orbit/Votacion-Orbit.svg')) ?>" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Gobernanza Real</h3><p class="text-slate-400">Tu voz cuenta. Participa en encuestas que definen el futuro de tus comunidades y de la plataforma.</p></div>
+            <div class="glass-card p-8 text-center animate-on-scroll" style="transition-delay: 300ms;"><img src="<?= e(asset('img/Orbit/Tesoro-Orbit.svg')) ?>" class="h-24 mx-auto mb-6" alt=""><h3 class="text-xl font-bold text-white mb-2">Recompensas por Contribuir</h3><p class="text-slate-400">Gana tokens $SPHE por crear contenido de calidad, participar activamente y aportar valor.</p></div>
         </div>
     </div>
 </section>

@@ -89,7 +89,7 @@ function asset($path) { return '/' . ltrim($path, '/'); }
     <div class="content-wrapper">
         <div class="max-w-lg text-center">
             
-            <img src="<?= e(asset('app/img/orbit/Stop-Orbit.svg')) ?>" alt="Orbit, la mascota de Sphoria, indicando un error" class="mx-auto h-48 w-48 mb-8" style="filter: drop-shadow(0 0 25px var(--color-glow));">
+            <img src="<?= e(asset('img/Orbit/Sleep-Orbit.svg')) ?>" alt="Orbit, la mascota de Sphoria, indicando un error" class="mx-auto h-48 w-48 mb-8" style="filter: drop-shadow(0 0 25px var(--color-glow));">
 
             <h1 class="text-6xl font-bold text-white tracking-tighter">405</h1>
             <h2 class="mt-4 text-3xl font-semibold text-slate-200">Protocolo Incorrecto</h2>

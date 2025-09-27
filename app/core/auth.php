@@ -312,17 +312,11 @@ if (!function_exists('auth_is_creator')) {
 // =========================
 //  HELPERS ADICIONALES PARA ROUTER
 // =========================
-if (!function_exists('auth_check')) {
-    function auth_check(): bool { return !empty($_SESSION['user_id']); }
-}
-if (!function_exists('auth_user_id')) {
-    function auth_user_id(): ?int { return $_SESSION['user_id'] ?? null; }
-}
 if (!function_exists('login_user')) {
-    function login_user(int $id): void { $_SESSION['user_id']=$id; }
+    function login_user(int $id): void { $_SESSION['uid']=$id; }
 }
 if (!function_exists('logout_user')) {
-    function logout_user(): void { unset($_SESSION['user_id']); }
+    function logout_user(): void { unset($_SESSION['uid']); }
 }
 if (!function_exists('redirect')) {
     function redirect(string $to): void { header('Location: '.url($to)); exit; }

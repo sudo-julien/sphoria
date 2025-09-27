@@ -89,7 +89,7 @@ function asset($path) { return '/' . ltrim($path, '/'); }
     <div class="content-wrapper">
         <div class="max-w-lg text-center">
             
-            <img src="<?= e(asset('app/img/orbit/Error-Orbit.svg')) ?>" alt="Orbit, la mascota de Sphoria, con un problema técnico" class="mx-auto h-48 w-48 mb-8" style="filter: drop-shadow(0 0 30px var(--color-glow));">
+            <img src="<?= e(asset('img/Orbit/Sleep-Orbit.svg')) ?>" alt="Orbit, la mascota de Sphoria, con un problema técnico" class="mx-auto h-48 w-48 mb-8" style="filter: drop-shadow(0 0 30px var(--color-glow));">
 
             <h1 class="text-6xl font-bold text-white tracking-tighter">500</h1>
             <h2 class="mt-4 text-3xl font-semibold text-rose-300">Anomalía en el Hiperespacio</h2>

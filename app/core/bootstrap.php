@@ -116,13 +116,26 @@ set_error_handler(static function (int $severity, string $message, string $file,
 if (function_exists('mb_internal_encoding')) { @mb_internal_encoding('UTF-8'); }
 
 // =========================
-//  CABECERAS DE SEGURIDAD (mínimas y no disruptivas)
+//  CABECERAS DE SEGURIDAD Y RENDIMIENTO
 // =========================
+// Cabeceras de seguridad
 header('X-Content-Type-Options: nosniff');
-header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
-// Nota: Ajusta CSP según tus assets externos (Tailwind CDN, iconos, etc.)
-// header("Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'");
+
+// CSP moderna y segura (reemplaza X-Frame-Options)
+header("Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';");
+
+// Cabeceras de rendimiento y cache
+header('Cache-Control: public, max-age=3600, s-maxage=7200');
+header('Content-Type: text/html; charset=utf-8');
+
+// Remover cabeceras problemáticas si existen
+if (function_exists('header_remove')) {
+    header_remove('X-Powered-By');
+    header_remove('X-XSS-Protection');
+    header_remove('Expires');
+    header_remove('Pragma');
+}
 
 // =========================
 //  SESIONES SEGURAS

@@ -162,7 +162,7 @@ $title = $title ?? 'Sphoria — Forja el Futuro de la Web Descentralizada';
 
     <section class="min-h-screen flex items-center justify-center text-center px-4 py-24">
         <div class="max-w-4xl mx-auto">
-            <img src="/app/img/orbit/Saludar-Orbit.svg" alt="Orbit, la mascota de Sphoria" class="w-48 mx-auto mb-8 animate-on-scroll fade-in" style="filter: drop-shadow(0 0 25px var(--color-glow));">
+            <img src="<?= e(asset('img/Orbit/Saludar-Orbit.svg')) ?>" alt="Orbit, la mascota de Sphoria" class="w-48 mx-auto mb-8 animate-on-scroll fade-in" style="filter: drop-shadow(0 0 25px var(--color-glow));">
             <h1 class="hero-title animate-on-scroll fade-in" style="transition-delay: 200ms;">
                 La Web3 te esperaba. <span class="gradient-text">Nosotros la construimos.</span>
             </h1>
@@ -184,7 +184,7 @@ $title = $title ?? 'Sphoria — Forja el Futuro de la Web Descentralizada';
             </div>
             <div class="animate-on-scroll zoom-in">
                 <div class="glass-card">
-                    <img src="/app/img/orbit/Traderbitcoin-orbit.svg" alt="Orbit analizando el futuro cripto" class="w-full">
+                    <img src="<?= e(asset('img/Orbit/TraderBitcoin-orbit.svg')) ?>" alt="Orbit analizando el futuro cripto" class="w-full">
                 </div>
             </div>
         </div>
@@ -195,17 +195,17 @@ $title = $title ?? 'Sphoria — Forja el Futuro de la Web Descentralizada';
             <h2 class="section-title animate-on-scroll fade-in">Tu Viaje en Tres Simples Fases</h2>
             <div class="grid md:grid-cols-3 gap-8 mt-16">
                 <div class="glass-card text-center animate-on-scroll fade-in" style="transition-delay: 200ms;">
-                    <img src="/app/img/orbit/Creator-Orbit.svg" class="h-32 mx-auto mb-6" alt="">
+                    <img src="<?= e(asset('img/Orbit/Creator-orbit.svg')) ?>" class="h-32 mx-auto mb-6" alt="">
                     <h3 class="text-2xl font-bold mb-2">1. CREA</h3>
                     <p class="text-slate-300">Aporta valor. Publica análisis, arte, memes o inicia debates. Construye tu reputación y tu audiencia en una comunidad que premia la calidad.</p>
                 </div>
                 <div class="glass-card text-center animate-on-scroll fade-in" style="transition-delay: 400ms;">
-                    <img src="/app/img/orbit/Votacion-Orbit.svg" class="h-32 mx-auto mb-6" alt="">
+                    <img src="<?= e(asset('img/Orbit/Votacion-Orbit.svg')) ?>" class="h-32 mx-auto mb-6" alt="">
                     <h3 class="text-2xl font-bold mb-2">2. INFLUYE</h3>
                     <p class="text-slate-300">Participa en la gobernanza. Vota en encuestas que moldean el futuro de tu comunidad y de la plataforma. Tu voz es tu poder.</p>
                 </div>
                 <div class="glass-card text-center animate-on-scroll fade-in" style="transition-delay: 600ms;">
-                    <img src="/app/img/orbit/Tesoro-Orbit.svg" class="h-32 mx-auto mb-6" alt="">
+                    <img src="<?= e(asset('img/Orbit/Tesoro-Orbit.svg')) ?>" class="h-32 mx-auto mb-6" alt="">
                     <h3 class="text-2xl font-bold mb-2">3. GANA</h3>
                     <p class="text-slate-300">Cosecha las recompensas. Tu actividad, influencia y contenido de calidad te generan ingresos pasivos a través del token $SPHE.</p>
                 </div>
@@ -219,25 +219,25 @@ $title = $title ?? 'Sphoria — Forja el Futuro de la Web Descentralizada';
             <div class="grid md:grid-cols-2 gap-8 mt-16">
                 <div class="glass-card interactive-card animate-on-scroll slide-in-left">
                     <div class="card-glow"></div>
-                    <img src="/app/img/orbit/Podcast-Orbit.svg" class="h-20 mb-4" alt="">
+                    <img src="<?= e(asset('img/Orbit/Podcast-Orbit.svg')) ?>" class="h-20 mb-4" alt="">
                     <h3 class="text-2xl font-bold mb-2">Comunidades Autónomas</h3>
                     <p class="text-slate-300">Crea o únete a "Orbits", comunidades temáticas con sus propias reglas, tesorería y sistema de gobernanza.</p>
                 </div>
                 <div class="glass-card interactive-card animate-on-scroll slide-in-right">
                     <div class="card-glow"></div>
-                    <img src="/app/img/orbit/Diamon-Orbit.svg" class="h-20 mb-4" alt="">
+                    <img src="<?= e(asset('img/Orbit/Diamon-Orbit.svg')) ?>" class="h-20 mb-4" alt="">
                     <h3 class="text-2xl font-bold mb-2">Tokenomics Robusto ($SPHE)</h3>
                     <p class="text-slate-300">Nuestro token es el corazón del ecosistema. Úsalo para staking, gobernanza, propinas a creadores y acceso a funciones premium.</p>
                 </div>
                 <div class="glass-card interactive-card animate-on-scroll slide-in-left">
                     <div class="card-glow"></div>
-                    <img src="/app/img/orbit/Casino-Orbit.svg" class="h-20 mb-4" alt="">
+                    <img src="<?= e(asset('img/Orbit/Casino-Orbit.svg')) ?>" class="h-20 mb-4" alt="">
                     <h3 class="text-2xl font-bold mb-2">Gamificación y Recompensas</h3>
                     <p class="text-slate-300">Sube de nivel, gana insignias y desbloquea beneficios. Cada interacción cuenta y es recompensada.</p>
                 </div>
                 <div class="glass-card interactive-card animate-on-scroll slide-in-right">
                     <div class="card-glow"></div>
-                    <img src="/app/img/orbit/Dinero-Orbit.svg" class="h-20 mb-4" alt="">
+                    <img src="<?= e(asset('img/Orbit/Dinero-Orbit.svg')) ?>" class="h-20 mb-4" alt="">
                     <h3 class="text-2xl font-bold mb-2">Mercado de Creadores</h3>
                     <p class="text-slate-300">Un futuro marketplace para vender contenido exclusivo, NFTs y servicios directamente a tu comunidad, sin comisiones abusivas.</p>
                 </div>

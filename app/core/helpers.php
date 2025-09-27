@@ -58,9 +58,20 @@ if (!function_exists('url')) {
     }
 }
 if (!function_exists('asset')) {
-    function asset(string $rel=''): string {
+    function asset(string $rel='', bool $cacheBust = true): string {
         $base = rtrim(dirname($_SERVER['SCRIPT_NAME']), '/');
-        return $base . '/assets/' . ltrim($rel, '/');
+        $url = $base . '/assets/' . ltrim($rel, '/');
+
+        // Cache busting para archivos estáticos
+        if ($cacheBust && $rel && defined('BASE_PATH')) {
+            $filePath = BASE_PATH . '/public/assets/' . ltrim($rel, '/');
+            if (is_file($filePath)) {
+                $mtime = filemtime($filePath);
+                $url .= '?v=' . $mtime;
+            }
+        }
+
+        return $url;
     }
 }
 if (!function_exists('asset_url')) {

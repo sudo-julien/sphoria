@@ -185,7 +185,7 @@ if (!function_exists('url')) {
             <a href="<?= url('/posts/create') ?>" class="action-card animate-on-scroll zoom-in" style="transition-delay: 400ms;">
                 <div class="card-glow-effect"></div>
                 <div class="action-card-icon-wrapper">
-                    <img src="/app/img/orbit/Creator-Orbit.svg" class="action-card-icon" alt="Crear Post">
+                    <img src="<?= e(asset('img/Orbit/Creator-orbit.svg')) ?>" class="action-card-icon" alt="Crear Post">
                 </div>
                 <h2 class="action-card-title">Crear Post</h2>
                 <p class="action-card-description">Comparte un análisis, una noticia de última hora o una idea revolucionaria. El conocimiento es poder.</p>
@@ -194,7 +194,7 @@ if (!function_exists('url')) {
             <a href="<?= url('/communities') ?>" class="action-card animate-on-scroll zoom-in" style="transition-delay: 600ms;">
                 <div class="card-glow-effect"></div>
                 <div class="action-card-icon-wrapper">
-                    <img src="/app/img/orbit/Comunidades-Orbit.svg" class="action-card-icon" alt="Explorar Comunidades">
+                    <img src="<?= e(asset('img/Orbit/Comunidades-Orbit.svg')) ?>" class="action-card-icon" alt="Explorar Comunidades">
                 </div>
                 <h2 class="action-card-title">Comunidades</h2>
                 <p class="action-card-description">Sumérgete en los "Orbits". Encuentra tu tribu, debate sobre tus proyectos favoritos y colabora.</p>
@@ -203,7 +203,7 @@ if (!function_exists('url')) {
             <a href="<?= url('/polls/create') ?>" class="action-card animate-on-scroll zoom-in" style="transition-delay: 800ms;">
                 <div class="card-glow-effect"></div>
                 <div class="action-card-icon-wrapper">
-                    <img src="/app/img/orbit/Votacion-Orbit.svg" class="action-card-icon" alt="Iniciar Encuesta">
+                    <img src="<?= e(asset('img/Orbit/Votacion-Orbit.svg')) ?>" class="action-card-icon" alt="Iniciar Encuesta">
                 </div>
                 <h2 class="action-card-title">Iniciar Encuesta</h2>
                 <p class="action-card-description">Mide el pulso de la comunidad. Propón una idea y deja que la gobernanza descentralizada decida el camino.</p>

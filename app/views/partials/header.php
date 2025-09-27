@@ -29,7 +29,8 @@ if (!function_exists('nav_active')) {
         --color-glow: rgba(0, 191, 255, 0.5);
     }
     .main-header {
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        backdrop-filter: blur(12px);
         border-bottom: 1px solid rgba(255, 255, 255, 0.1);
         background-color: rgba(13, 12, 20, 0.7);
     }
@@ -85,7 +86,7 @@ if (!function_exists('nav_active')) {
             <div class="hidden md:flex flex-1 max-w-md mx-4">
                 <form action="<?= e(app_url('/search')) ?>" method="get" class="w-full">
                     <label for="q_desktop" class="sr-only">Buscar</label>
-                    <div class="relative"><div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><svg class="h-5 w-5 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg></div><input id="q" name="q" type="search" placeholder="Buscar en Sphoria..." value="<?= isset($_GET['q']) ? e((string)$_GET['q']) : '' ?>" class="form-input-search"/></div>
+                    <div class="relative"><div class="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none"><svg class="h-5 w-5 text-slate-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M9 3.5a5.5 5.5 0 100 11 5.5 5.5 0 000-11zM2 9a7 7 0 1112.452 4.391l3.328 3.329a.75.75 0 11-1.06 1.06l-3.329-3.328A7 7 0 012 9z" clip-rule="evenodd" /></svg></div><input id="q_desktop" name="q" type="search" placeholder="Buscar en Sphoria..." value="<?= isset($_GET['q']) ? e((string)$_GET['q']) : '' ?>" class="form-input-search"/></div>
                 </form>
             </div>
 
@@ -94,7 +95,7 @@ if (!function_exists('nav_active')) {
                     <a href="<?= e(app_url('/posts/create')) ?>" class="form-button form-button-primary hidden sm:inline-flex !rounded-xl !px-4 !py-2">Crear Post</a>
                     <a href="<?= e(app_url('/notifications')) ?>" class="icon-button hidden sm:inline-flex" title="Notificaciones"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg></a>
                     <div class="relative">
-                        <button id="btnUser" class="flex items-center gap-2"><img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.png')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover border-2 border-slate-700 hover:border-secondary transition"/></button>
+                        <button id="btnUser" class="flex items-center gap-2" aria-label="Abrir menú de usuario" title="Menú de usuario"><img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.png')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover border-2 border-slate-700 hover:border-secondary transition"/></button>
                         <div id="menuUser" class="absolute right-0 mt-3 w-64 origin-top-right rounded-xl glass-card p-2 hidden">
                             <div class="p-2 border-b border-white/10"><div class="font-bold text-white">@<?= e($me['username'] ?? 'user') ?></div><div class="text-sm text-slate-400"><?= e($me['membership'] ?? 'Free') ?> Member</div></div>
                             <div class="py-2">
@@ -110,7 +111,7 @@ if (!function_exists('nav_active')) {
                     <a href="<?= e(app_url('/login')) ?>" class="form-button form-button-secondary hidden sm:inline-flex !rounded-xl !px-5 !py-2">Entrar</a>
                     <a href="<?= e(app_url('/register')) ?>" class="form-button form-button-primary !rounded-xl !px-5 !py-2">Crear Cuenta</a>
                 <?php endif; ?>
-                <button id="btnMobile" class="icon-button lg:hidden"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg></button>
+                <button id="btnMobile" class="icon-button lg:hidden" aria-label="Abrir menú móvil" title="Menú de navegación"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" /></svg></button>
             </div>
         </div>
     </div>
@@ -120,7 +121,7 @@ if (!function_exists('nav_active')) {
         <div id="mobilePanelContent" class="fixed top-0 left-0 w-full max-w-xs h-full bg-[var(--color-background)] p-6 flex flex-col">
             <div class="flex items-center justify-between mb-8">
                 <a href="<?= e(app_url('/')) ?>"><img src="<?= e(asset('img/logo.svg')) ?>" alt="Sphoria Logo" class="h-8"/></a>
-                <button id="btnCloseMobile" class="icon-button"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
+                <button id="btnCloseMobile" class="icon-button" aria-label="Cerrar menú móvil" title="Cerrar menú"><svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg></button>
             </div>
             
             <form action="<?= e(app_url('/search')) ?>" method="get" class="mb-4">

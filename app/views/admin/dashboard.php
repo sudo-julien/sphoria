@@ -94,7 +94,7 @@ if (!function_exists('nav_active')) {
                     <a href="<?= e(app_url('/posts/create')) ?>" class="form-button form-button-primary hidden sm:inline-flex !rounded-xl !px-4 !py-2">Crear Post</a>
                     <a href="<?= e(app_url('/notifications')) ?>" class="icon-button hidden sm:inline-flex" title="Notificaciones"><svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6 6 0 10-12 0v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg></a>
                     <div class="relative">
-                        <button id="btnUser" class="flex items-center gap-2"><img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.png')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover border-2 border-slate-700 hover:border-secondary transition"/></button>
+                        <button id="btnUser" class="flex items-center gap-2"><img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.svg')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover border-2 border-slate-700 hover:border-secondary transition"/></button>
                         <div id="menuUser" class="absolute right-0 mt-3 w-64 origin-top-right rounded-xl glass-card p-2 hidden">
                             <div class="p-2 border-b border-white/10"><div class="font-bold text-white">@<?= e($me['username'] ?? 'user') ?></div><div class="text-sm text-slate-400"><?= e($me['membership'] ?? 'Free') ?> Member</div></div>
                             <div class="py-2">
@@ -142,7 +142,7 @@ if (!function_exists('nav_active')) {
             <div class="mt-auto pt-6 border-t border-white/10">
                 <?php if ($me): ?>
                     <div class="flex items-center gap-3 mb-4">
-                        <img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.png')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover">
+                        <img src="<?= e($me['avatar'] ? asset('uploads/avatars/' . ltrim($me['avatar'], '/')) : asset('img/avatar-default.svg')) ?>" alt="Avatar" class="h-10 w-10 rounded-full object-cover">
                         <div>
                             <div class="font-semibold text-white">@<?= e($me['username']) ?></div>
                             <a href="<?= e(app_url('/profile/'.urlencode($me['username']))) ?>" class="text-xs text-secondary hover:underline">Ver Perfil</a>

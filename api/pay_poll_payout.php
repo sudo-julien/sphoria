@@ -28,6 +28,7 @@ declare(strict_types=1);
  * - Si include_stake = true, cada ganador recibe además su stake (entry_cost).
  * - Casos borde: sin perdedores => solo se devuelve stake (si include_stake=true). Sin ganadores => no se genera payout.
  *
+
  * Permisos:
  * - Admin o el creador de la encuesta.
  */
@@ -40,9 +41,9 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') !== 'POST') {
 }
 
 require_once __DIR__ . '/../app/core/bootstrap.php';
-require_once APP_PATH . '/core/auth.php';
 require_once APP_PATH . '/core/helpers.php';
 require_once APP_PATH . '/core/db.php';
+require_once APP_PATH . '/core/auth.php';
 
 auth_require();
 csrf_require_post();
@@ -152,7 +153,7 @@ try {
         // (Opcional) auditoría
         @db_run('INSERT INTO audit_logs (action, actor_id, payload_json, created_at) VALUES (?,?,?,?)', [
             'poll_liquidation',
-            (int)current_user()['id'],
+            (int)($user['id'] ?? 0), // Usuario autenticado
             json_encode([
                 'poll_id'        => $pollId,
                 'winner'         => $winner,

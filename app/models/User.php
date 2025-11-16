@@ -41,7 +41,7 @@ class User
     public static function fromRow(array $row): self
     {
         $u = new self();
-        $u->id             = (int)$row['id'];
+        $u->id             = $row['id'];
         $u->username       = (string)$row['username'];
         $u->wallet_address = (string)$row['wallet_address'];
         $u->pin_hash       = $row['pin_hash'] !== null ? (string)$row['pin_hash'] : null;
@@ -99,14 +99,13 @@ class User
         $username = self::ensureUniqueUsername($baseUsername);
 
         $now = now_utc();
-        db_exec('INSERT INTO users (username, wallet_address, pin_hash, email, links_json, role, membership, creator, verified, strikes_count, created_at, updated_at)
-                 VALUES (?, ?, ?, ?, ?, "user", "none", 0, 0, 0, ?, ?)',
+        db_exec('INSERT INTO users (username, wallet_address, pin_hash, email, membership, verified, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, "free", 0, ?, ?)',
             [
                 $username,
                 $wallet,
                 $pin_hash,
                 $email,
-                json_encode([]),
                 $now,
                 $now,
             ]
@@ -184,12 +183,9 @@ class User
 
     public function setRole(string $role): void
     {
-        $role = strtolower($role);
-        if (!in_array($role, ['user','admin'], true)) {
-            throw new RuntimeException('Rol inválido.');
-        }
-        db_exec('UPDATE users SET role = ?, updated_at = ? WHERE id = ?', [$role, now_utc(), $this->id]);
-        $this->role = $role;
+        // DESACTIVADO: columna 'role' no existe en la tabla users
+        // La funcionalidad de roles se puede implementar usando 'status' o 'membership'
+        throw new RuntimeException('Funcionalidad de roles desactivada. Use membership o status.');
     }
 
     public function setCreator(bool $approved): void

@@ -7,17 +7,25 @@ class PostController
 {
     /**
      * GET /posts
-     * Listado cronológico con paginación y filtros simples (?q=, ?hashtag=, ?promoted=1, ?user=).
+     * Listado de posts con restricción a comunidades
      */
     public function index()
     {
+        auth_require();
+        
         [$page, $per, $offset, $limit] = paginate(20);
-
         $params = [];
-        $wheres = ['p.status = "active"'];
+        $wheres = ['p.status = "active"', 'p.community_id IS NOT NULL']; // Solo posts en comunidades
 
+        // Filtros
         if (isset($_GET['promoted']) && $_GET['promoted'] == '1') {
             $wheres[] = '(p.is_promoted = 1 AND (p.promoted_until IS NULL OR p.promoted_until > NOW()))';
+        }
+
+        if (!empty($_GET['community'])) {
+            $communitySlug = trim((string)$_GET['community']);
+            $wheres[] = 'c.slug = ?';
+            $params[] = $communitySlug;
         }
 
         if (!empty($_GET['hashtag'])) {
@@ -41,495 +49,438 @@ class PostController
         $whereSql = implode(' AND ', $wheres);
 
         $rows = db_all(
-            "SELECT p.id, p.title, p.images_json, p.views, p.likes, p.dislikes, p.is_promoted, p.created_at,
-                    u.username, u.avatar, u.membership, u.verified
+            "SELECT p.id, p.title, p.body, p.images_json, p.views, p.likes, p.dislikes, p.is_promoted, p.created_at,
+                    u.username, u.avatar, u.membership, u.verified,
+                    c.title as community_title, c.slug as community_slug, c.image as community_image
                FROM posts p
                JOIN users u ON u.id = p.user_id
+               JOIN communities c ON c.id = p.community_id
               WHERE $whereSql
               ORDER BY p.created_at DESC
               LIMIT ? OFFSET ?",
             array_merge($params, [$limit, $offset])
         );
 
+        // Cargar encuestas para posts que las tengan
+        foreach ($rows as &$row) {
+            $row['poll'] = $this->getPostPoll($row['id']);
+            $row['images'] = json_decode($row['images_json'] ?? '[]', true);
+        }
+
+        $total = db_one("SELECT COUNT(*) FROM posts p JOIN communities c ON c.id = p.community_id WHERE $whereSql", $params);
+
         return view('posts/list.php', [
             'title' => 'Posts',
-            'rows'  => $rows,
-            'page'  => $page,
-            'per'   => $per,
-        ]);
-    }
-
-    /**
-     * GET /posts/{id}
-     * Muestra un post y registra vista única (por user o IP).
-     */
-    public function show(int $id)
-    {
-        $post = $this->findPost($id, mustBeActive: true);
-        if (!$post) abort(404, 'Post no encontrado');
-
-        // Registrar vista única (ventana: 24h)
-        $viewerId = auth_user_id();
-        $ipHash   = ip_hash();
-        $exists = (int) db_one(
-            'SELECT COUNT(*) FROM post_views
-              WHERE post_id=? AND ( (user_id IS NOT NULL AND user_id = ?) OR (user_id IS NULL AND ip_hash = ?) )
-                AND created_at >= (NOW() - INTERVAL 24 HOUR)',
-            [$post['id'], $viewerId ?? 0, $ipHash]
-        );
-
-        if ($exists === 0) {
-            db_exec('INSERT INTO post_views (post_id, user_id, ip_hash, created_at) VALUES (?, ?, ?, NOW())',
-                [$post['id'], $viewerId, $viewerId ? null : $ipHash]
-            );
-            db_exec('UPDATE posts SET views = views + 1 WHERE id = ?', [$post['id']]);
-            $post['views']++;
-        }
-
-        // Reacciones del usuario actual
-        $myReaction = null;
-        if ($viewerId) {
-            $myReaction = db_one('SELECT type FROM post_reactions WHERE post_id=? AND user_id=?', [$post['id'], $viewerId]) ?: null;
-        }
-
-        // Comentarios
-        [$page, $per, $offset, $limit] = paginate(25);
-        $comments = db_all(
-            'SELECT c.id, c.body, c.created_at, u.username, u.avatar, u.verified, u.membership
-               FROM comments c
-               JOIN users u ON u.id = c.user_id
-              WHERE c.post_id = ?
-              ORDER BY c.created_at ASC
-              LIMIT ? OFFSET ?',
-            [$post['id'], $limit, $offset]
-        );
-
-        return view('posts/show.php', [
-            'title'      => $post['title'],
-            'post'       => $post,
-            'myReaction' => $myReaction,
-            'comments'   => $comments,
-            'page'       => $page,
-            'per'        => $per,
+            'posts' => $rows,
+            'pagination' => [
+                'page' => $page,
+                'per' => $per,
+                'total' => $total,
+                'pages' => ceil($total / $per)
+            ]
         ]);
     }
 
     /**
      * GET /posts/create
-     * Formulario de nuevo post (enforce cooldown por plan).
+     * Formulario de creación de post (solo en comunidades)
      */
     public function create()
     {
         auth_require();
-        $this->enforcePostCooldown(current_user());
+        
+        // Obtener comunidades del usuario
+        $communities = db_all(
+            "SELECT c.id, c.title, c.slug, c.image, c.membership_required
+             FROM communities c
+             LEFT JOIN community_members cm ON cm.community_id = c.id AND cm.user_id = ?
+             WHERE c.status = 'active' AND (c.membership_required = 0 OR cm.id IS NOT NULL)
+             ORDER BY c.title",
+            [auth_user_id()]
+        );
+
+        if (empty($communities)) {
+            flash('error', 'Debes unirte a una comunidad para crear posts.');
+            return redirect('/communities');
+        }
+
         return view('posts/create.php', [
-            'title' => 'Crear post',
+            'title' => 'Crear Post',
+            'communities' => $communities
         ]);
     }
 
     /**
      * POST /posts
-     * Crea un post con imágenes (opcionales) y hashtags extraídos del body/título.
+     * Crear nuevo post (solo en comunidades)
      */
     public function store()
     {
         auth_require();
         csrf_require_post();
-        $me = current_user();
-        $this->enforcePostCooldown($me);
 
-        $title        = trim($_POST['title'] ?? '');
-        $body         = trim($_POST['body'] ?? '');
-        $community_id = isset($_POST['community_id']) && $_POST['community_id'] !== '' ? (int)$_POST['community_id'] : null;
+        $validator = validator($_POST);
+        $validator
+            ->required('title', 'El título es requerido')
+            ->required('body', 'El contenido es requerido')
+            ->required('community_id', 'Debes seleccionar una comunidad')
+            ->min('title', 5, 'El título debe tener al menos 5 caracteres')
+            ->max('title', 200, 'El título no puede exceder 200 caracteres')
+            ->min('body', 10, 'El contenido debe tener al menos 10 caracteres')
+            ->max('body', 5000, 'El contenido no puede exceder 5000 caracteres');
 
-        $errors = [];
-        if ($title === '' || mb_strlen($title) < 3) $errors[] = 'El título debe tener al menos 3 caracteres.';
-        if (mb_strlen($title) > 120) $errors[] = 'El título no puede exceder 120 caracteres.';
-        if (mb_strlen($body) > 5000) $errors[] = 'El contenido no puede exceder 5000 caracteres.';
-        if ($community_id !== null) {
-            $c = db_one('SELECT COUNT(*) FROM communities WHERE id=?', [$community_id]);
-            if ((int)$c === 0) $errors[] = 'La comunidad seleccionada no existe.';
-        }
-
-        // Subida de imágenes (múltiple, opcional)
-        $images = [];
-        if (!empty($_FILES['images']) && is_array($_FILES['images']['name'])) {
-            $maxFiles = 6;
-            $count = min(count($_FILES['images']['name']), $maxFiles);
-            ensure_dir(PUBLIC_PATH . '/uploads/posts');
-
-            for ($i = 0; $i < $count; $i++) {
-                $file = [
-                    'name'     => $_FILES['images']['name'][$i],
-                    'type'     => $_FILES['images']['type'][$i],
-                    'tmp_name' => $_FILES['images']['tmp_name'][$i],
-                    'error'    => $_FILES['images']['error'][$i],
-                    'size'     => $_FILES['images']['size'][$i],
-                ];
-                if ($file['error'] === UPLOAD_ERR_NO_FILE) continue;
-                try {
-                    $rel = upload_move_validated(
-                        $file,
-                        PUBLIC_PATH . '/uploads/posts',
-                        ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-                        8 // MB por archivo
-                    );
-                    $stored = '/uploads/posts/' . basename($rel);
-
-                    // Procesado opcional (thumbnails) si existe ImageService
-                    if (class_exists('\\App\\Services\\ImageService')) {
-                        $meta = \App\Services\ImageService::processPostImage(PUBLIC_PATH . $stored);
-                        $images[] = array_merge(['src' => $stored], $meta ?: []);
-                    } else {
-                        $images[] = ['src' => $stored];
-                    }
-                } catch (\Throwable $e) {
-                    $errors[] = 'No pudimos subir una imagen: ' . $e->getMessage();
-                }
-            }
-        }
-
-        if (!empty($errors)) {
-            flash('error', implode(' ', $errors));
-            $_SESSION['_old_post'] = ['title' => $title, 'body' => $body, 'community_id' => $community_id];
+        if ($validator->hasErrors()) {
+            flash('error', implode(' ', $validator->getErrors()));
+            $_SESSION['old'] = $_POST;
             return redirect('/posts/create');
         }
 
-        // Hashtags
-        $tags = array_values(array_unique(array_map('mb_strtolower', extract_hashtags($title . ' ' . $body))));
+        $communityId = (int)$_POST['community_id'];
+        $userId = auth_user_id();
 
-        // Inserción
-        db_tx(function () use ($me, $community_id, $title, $body, $images, $tags) {
+        // Verificar que el usuario pertenece a la comunidad
+        $membership = db_row(
+            "SELECT id FROM community_members WHERE community_id = ? AND user_id = ?",
+            [$communityId, $userId]
+        );
+
+        if (!$membership) {
+            flash('error', 'No perteneces a esta comunidad.');
+            return redirect('/posts/create');
+        }
+
+        try {
+            $postId = bin2hex(random_bytes(16));
+            
+            // Procesar hashtags
+            $hashtags = $this->extractHashtags($_POST['body'] ?? '');
+            
+            // Procesar imágenes
+            $images = $this->processImages($_FILES['images'] ?? []);
+
             db_exec(
-                'INSERT INTO posts (community_id, user_id, title, body, images_json, hashtags_json, views, likes, dislikes, is_promoted, status, created_at)
-                 VALUES (?, ?, ?, ?, ?, ?, 0, 0, 0, 0, "active", NOW())',
-                [$community_id, $me['id'], $title, $body, json_encode($images, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE), json_encode($tags)]
+                "INSERT INTO posts (id, user_id, community_id, title, body, images_json, hashtags_json, status, created_at, updated_at) 
+                 VALUES (?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+                [
+                    $postId,
+                    $userId,
+                    $communityId,
+                    trim($_POST['title']),
+                    trim($_POST['body']),
+                    json_encode($images),
+                    json_encode($hashtags),
+                    now_utc(),
+                    now_utc()
+                ]
             );
-            // Actualiza cooldown del usuario
-            db_exec('UPDATE users SET last_post_at = NOW() WHERE id = ?', [$me['id']]);
 
-            // (Opcional) actualizar métricas de hashtags (tabla aparte) si la tienes
-            // foreach ($tags as $t) { db_exec('INSERT INTO hashtags (tag, uses) VALUES (?,1) ON DUPLICATE KEY UPDATE uses=uses+1', [$t]); }
-        });
+            // Crear encuesta si se especificó
+            if (!empty($_POST['poll_question']) && !empty($_POST['poll_option_a']) && !empty($_POST['poll_option_b'])) {
+                $this->createPollForPost($postId, $_POST);
+            }
 
-        flash('success', '¡Post publicado!');
-        // Redirige al listado; si quieres, busca el id con LAST_INSERT_ID() y manda a /posts/{id}
-        return redirect('/posts');
+            flash('success', 'Post creado exitosamente.');
+            return redirect('/c/' . db_one("SELECT slug FROM communities WHERE id = ?", [$communityId]));
+
+        } catch (Exception $e) {
+            error_log("Error creating post: " . $e->getMessage());
+            flash('error', 'Error al crear el post. Inténtalo de nuevo.');
+            return redirect('/posts/create');
+        }
     }
 
     /**
-     * GET /posts/{id}/edit
-     * Formulario de edición (solo owner/admin).
+     * GET /posts/{id}
+     * Ver post individual
      */
-    public function edit(int $id)
+    public function show(string $id)
     {
-        auth_require();
-        $post = $this->findPost($id, mustBeActive: false);
-        if (!$post) abort(404);
-        $this->authorizeOwnerOrAdmin($post);
+        $post = db_row(
+            "SELECT p.*, u.username, u.avatar, u.membership, u.verified,
+                    c.title as community_title, c.slug as community_slug, c.image as community_image
+             FROM posts p
+             JOIN users u ON u.id = p.user_id
+             JOIN communities c ON c.id = p.community_id
+             WHERE p.id = ? AND p.status = 'active'",
+            [$id]
+        );
 
-        return view('posts/create.php', [
-            'title' => 'Editar post',
-            'post'  => $post,
-            'is_edit' => true,
+        if (!$post) {
+            return abort(404);
+        }
+
+        // Incrementar vistas
+        db_exec("UPDATE posts SET views = views + 1 WHERE id = ?", [$id]);
+
+        // Cargar encuesta
+        $post['poll'] = $this->getPostPoll($id);
+        $post['images'] = json_decode($post['images_json'] ?? '[]', true);
+
+        return view('posts/show.php', [
+            'title' => $post['title'],
+            'post' => $post
         ]);
     }
 
     /**
-     * POST /posts/{id}/update
-     * Actualiza título/cuerpo e imágenes (agregar nuevas; no gestionamos borrado individual aquí).
+     * POST /posts/{id}/react
+     * Reaccionar a un post
      */
-    public function update(int $id)
+    public function react(string $id)
     {
         auth_require();
         csrf_require_post();
 
-        $post = $this->findPost($id, mustBeActive: false);
-        if (!$post) abort(404);
-        $this->authorizeOwnerOrAdmin($post);
+        $type = $_POST['type'] ?? 'like';
+        $userId = auth_user_id();
 
-        $title = trim($_POST['title'] ?? $post['title']);
-        $body  = trim($_POST['body'] ?? $post['body']);
+        if (!in_array($type, ['like', 'dislike'])) {
+            return json_response(['error' => 'Tipo de reacción inválido'], 400);
+        }
 
-        $errors = [];
-        if ($title === '' || mb_strlen($title) < 3) $errors[] = 'El título debe tener al menos 3 caracteres.';
-        if (mb_strlen($title) > 120) $errors[] = 'El título no puede exceder 120 caracteres.';
-        if (mb_strlen($body) > 5000) $errors[] = 'El contenido no puede exceder 5000 caracteres.';
+        try {
+            // Verificar si ya reaccionó
+            $existing = db_row(
+                "SELECT id, type FROM post_reactions WHERE post_id = ? AND user_id = ?",
+                [$id, $userId]
+            );
 
-        // Manejo de nuevas imágenes agregadas
-        $images = $post['images_json'] ? json_decode($post['images_json'], true) : [];
-        if (!empty($_FILES['images']) && is_array($_FILES['images']['name'])) {
-            $remaining = max(0, 6 - count($images));
-            $count = min(count($_FILES['images']['name']), $remaining);
-            ensure_dir(PUBLIC_PATH . '/uploads/posts');
-
-            for ($i = 0; $i < $count; $i++) {
-                $file = [
-                    'name'     => $_FILES['images']['name'][$i],
-                    'type'     => $_FILES['images']['type'][$i],
-                    'tmp_name' => $_FILES['images']['tmp_name'][$i],
-                    'error'    => $_FILES['images']['error'][$i],
-                    'size'     => $_FILES['images']['size'][$i],
-                ];
-                if ($file['error'] === UPLOAD_ERR_NO_FILE) continue;
-                try {
-                    $rel = upload_move_validated(
-                        $file,
-                        PUBLIC_PATH . '/uploads/posts',
-                        ['image/jpeg', 'image/png', 'image/webp', 'image/gif'],
-                        8
-                    );
-                    $stored = '/uploads/posts/' . basename($rel);
-
-                    if (class_exists('\\App\\Services\\ImageService')) {
-                        $meta = \App\Services\ImageService::processPostImage(PUBLIC_PATH . $stored);
-                        $images[] = array_merge(['src' => $stored], $meta ?: []);
-                    } else {
-                        $images[] = ['src' => $stored];
-                    }
-                } catch (\Throwable $e) {
-                    $errors[] = 'No pudimos subir una imagen: ' . $e->getMessage();
+            if ($existing) {
+                if ($existing['type'] === $type) {
+                    // Quitar reacción
+                    db_exec("DELETE FROM post_reactions WHERE id = ?", [$existing['id']]);
+                    db_exec("UPDATE posts SET {$type}s = {$type}s - 1 WHERE id = ?", [$id]);
+                } else {
+                    // Cambiar reacción
+                    db_exec("UPDATE post_reactions SET type = ? WHERE id = ?", [$type, $existing['id']]);
+                    $otherType = $type === 'like' ? 'dislike' : 'like';
+                    db_exec("UPDATE posts SET {$otherType}s = {$otherType}s - 1, {$type}s = {$type}s + 1 WHERE id = ?", [$id]);
                 }
+            } else {
+                // Nueva reacción
+                db_exec(
+                    "INSERT INTO post_reactions (post_id, user_id, type, created_at) VALUES (?, ?, ?, ?)",
+                    [$id, $userId, $type, now_utc()]
+                );
+                db_exec("UPDATE posts SET {$type}s = {$type}s + 1 WHERE id = ?", [$id]);
             }
+
+            // Obtener nuevos conteos
+            $counts = db_row("SELECT likes, dislikes FROM posts WHERE id = ?", [$id]);
+
+            return json_response([
+                'success' => true,
+                'likes' => $counts['likes'],
+                'dislikes' => $counts['dislikes']
+            ]);
+
+        } catch (Exception $e) {
+            error_log("Error reacting to post: " . $e->getMessage());
+            return json_response(['error' => 'Error al procesar reacción'], 500);
         }
-
-        if (!empty($errors)) {
-            flash('error', implode(' ', $errors));
-            return redirect('/posts/' . $post['id'] . '/edit');
-        }
-
-        // Reextraer hashtags del contenido actualizado
-        $tags = array_values(array_unique(array_map('mb_strtolower', extract_hashtags($title . ' ' . $body))));
-
-        db_exec(
-            'UPDATE posts SET title=?, body=?, images_json=?, hashtags_json=?, updated_at=NOW() WHERE id=?',
-            [$title, $body, json_encode($images, JSON_UNESCAPED_SLASHES|JSON_UNESCAPED_UNICODE), json_encode($tags), $post['id']]
-        );
-
-        flash('success', 'Post actualizado.');
-        return redirect('/posts/' . $post['id']);
     }
 
     /**
      * POST /posts/{id}/delete
-     * Borrado lógico (status=removed) por owner o admin.
+     * Eliminar post
      */
-    public function destroy(int $id)
+    public function destroy(string $id)
     {
         auth_require();
         csrf_require_post();
 
-        $post = $this->findPost($id, mustBeActive: false);
-        if (!$post) abort(404);
-        $this->authorizeOwnerOrAdmin($post);
-
-        db_exec('UPDATE posts SET status="removed", updated_at=NOW() WHERE id=?', [$post['id']]);
-        flash('success', 'Post eliminado.');
-        return redirect('/posts');
-    }
-
-    /**
-     * POST /posts/{id}/react
-     * Toggle like/dislike; elimina reacción si repite la misma.
-     * Devuelve JSON si es AJAX.
-     */
-    public function react(int $id)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $post = $this->findPost($id, mustBeActive: true);
-        if (!$post) abort(404);
         $userId = auth_user_id();
-
-        $type = strtolower(trim($_POST['type'] ?? ''));
-        if (!in_array($type, ['like', 'dislike'], true)) {
-            return $this->jsonOrBack(['ok' => false, 'error' => 'Tipo de reacción inválido.']);
+        
+        // Verificar que el usuario es el autor
+        $post = db_row("SELECT user_id FROM posts WHERE id = ?", [$id]);
+        
+        if (!$post || $post['user_id'] !== $userId) {
+            return json_response(['error' => 'No tienes permisos para eliminar este post'], 403);
         }
 
-        $cur = db_row('SELECT id, type FROM post_reactions WHERE post_id=? AND user_id=?', [$post['id'], $userId]);
+        try {
+            db_exec("UPDATE posts SET status = 'deleted' WHERE id = ?", [$id]);
+            
+            return json_response(['success' => true, 'message' => 'Post eliminado exitosamente']);
 
-        db_tx(function () use ($cur, $type, $post, $userId) {
-            if (!$cur) {
-                db_exec('INSERT INTO post_reactions (post_id, user_id, type, created_at) VALUES (?,?,?,NOW())',
-                    [$post['id'], $userId, $type]
-                );
-            } elseif ($cur['type'] === $type) {
-                db_exec('DELETE FROM post_reactions WHERE id=?', [$cur['id']]);
-            } else {
-                db_exec('UPDATE post_reactions SET type=?, created_at=NOW() WHERE id=?', [$type, $cur['id']]);
-            }
-
-            // Recalcular conteos agregados
-            $likes = (int) db_one('SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND type="like"', [$post['id']]);
-            $dislikes = (int) db_one('SELECT COUNT(*) FROM post_reactions WHERE post_id=? AND type="dislike"', [$post['id']]);
-            db_exec('UPDATE posts SET likes=?, dislikes=? WHERE id=?', [$likes, $dislikes, $post['id']]);
-        });
-
-        // Respuesta
-        $likes = (int) db_one('SELECT likes FROM posts WHERE id=?', [$post['id']]);
-        $dislikes = (int) db_one('SELECT dislikes FROM posts WHERE id=?', [$post['id']]);
-        return $this->jsonOrBack(['ok' => true, 'likes' => $likes, 'dislikes' => $dislikes, 'type' => $type]);
+        } catch (Exception $e) {
+            error_log("Error deleting post: " . $e->getMessage());
+            return json_response(['error' => 'Error al eliminar post'], 500);
+        }
     }
 
     /**
-     * POST /posts/{id}/comment
-     * Crea comentario (texto plano).
+     * POST /posts/{id}/promote
+     * Promocionar post con crypto
      */
-    public function commentStore(int $id)
+    public function promote(string $id)
     {
         auth_require();
         csrf_require_post();
 
-        $post = $this->findPost($id, mustBeActive: true);
-        if (!$post) abort(404);
-
-        $body = trim($_POST['body'] ?? '');
-        if ($body === '' || mb_strlen($body) < 2) {
-            return $this->jsonOrBack(['ok' => false, 'error' => 'Escribe un comentario (mín. 2 caracteres).']);
-        }
-        if (mb_strlen($body) > 1000) {
-            return $this->jsonOrBack(['ok' => false, 'error' => 'El comentario no puede exceder 1000 caracteres.']);
+        $userId = auth_user_id();
+        
+        // Verificar que el usuario es el autor
+        $post = db_row("SELECT user_id FROM posts WHERE id = ?", [$id]);
+        
+        if (!$post || $post['user_id'] !== $userId) {
+            return json_response(['error' => 'No tienes permisos para promocionar este post'], 403);
         }
 
-        db_exec('INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, NOW())',
-            [$post['id'], auth_user_id(), $body]
+        $validator = validator($_POST);
+        $validator
+            ->required('type', 'Tipo de promoción requerido')
+            ->required('duration', 'Duración requerida')
+            ->required('budget', 'Presupuesto requerido')
+            ->required('tx_hash', 'Hash de transacción requerido');
+
+        if ($validator->hasErrors()) {
+            return json_response(['error' => implode(' ', $validator->getErrors())], 400);
+        }
+
+        try {
+            $type = $_POST['type'];
+            $duration = (int)$_POST['duration'];
+            $budget = (float)$_POST['budget'];
+            $txHash = $_POST['tx_hash'];
+
+            // Calcular fecha de fin
+            $promotedUntil = date('Y-m-d H:i:s', strtotime("+{$duration} days"));
+
+            db_exec(
+                "UPDATE posts SET is_promoted = 1, promoted_until = ?, promotion_type = ?, promotion_budget = ?, promotion_tx = ? WHERE id = ?",
+                [$promotedUntil, $type, $budget, $txHash, $id]
+            );
+
+            return json_response([
+                'success' => true,
+                'message' => 'Post promocionado exitosamente',
+                'promoted_until' => $promotedUntil
+            ]);
+
+        } catch (Exception $e) {
+            error_log("Error promoting post: " . $e->getMessage());
+            return json_response(['error' => 'Error al promocionar post'], 500);
+        }
+    }
+
+    /**
+     * Obtener encuesta de un post
+     */
+    private function getPostPoll(string $postId): ?array
+    {
+        $poll = db_row(
+            "SELECT * FROM polls WHERE post_id = ? AND status = 'active'",
+            [$postId]
         );
 
-        return $this->jsonOrBack(['ok' => true]);
-    }
-
-    /**
-     * POST /posts/{postId}/comment/{commentId}/delete
-     * Borra comentario propio o si eres owner del post o admin.
-     */
-    public function commentDestroy(int $postId, int $commentId)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $post = $this->findPost($postId, mustBeActive: false);
-        if (!$post) abort(404);
-
-        $c = db_row('SELECT id, user_id FROM comments WHERE id=? AND post_id=?', [$commentId, $post['id']]);
-        if (!$c) abort(404);
-
-        $me = current_user();
-        $can =
-            $me['role'] === 'admin' ||
-            (int)$c['user_id'] === (int)$me['id'] ||
-            (int)$post['user_id'] === (int)$me['id'];
-
-        if (!$can) abort(403, 'No puedes borrar este comentario.');
-
-        db_exec('DELETE FROM comments WHERE id=?', [$c['id']]);
-        return $this->jsonOrBack(['ok' => true]);
-    }
-
-    /**
-     * POST /posts/{id}/report
-     * Reporta un post con una razón.
-     */
-    public function report(int $id)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $post = $this->findPost($id, mustBeActive: false);
-        if (!$post) abort(404);
-
-        $reason = trim($_POST['reason'] ?? '');
-        if ($reason === '' || mb_strlen($reason) < 5) {
-            return $this->jsonOrBack(['ok' => false, 'error' => 'Describe la razón (mín. 5 caracteres).']);
+        if (!$poll) {
+            return null;
         }
+
+        // Calcular porcentajes
+        $totalVotes = $poll['votes_a'] + $poll['votes_b'];
+        
+        if ($totalVotes > 0) {
+            $poll['percent_a'] = round(($poll['votes_a'] / $totalVotes) * 100, 1);
+            $poll['percent_b'] = round(($poll['votes_b'] / $totalVotes) * 100, 1);
+        } else {
+            $poll['percent_a'] = 0;
+            $poll['percent_b'] = 0;
+        }
+
+        // Calcular tiempo restante
+        $poll['time_remaining'] = $this->calculateTimeRemaining($poll['ends_at']);
+
+        return $poll;
+    }
+
+    /**
+     * Crear encuesta para un post
+     */
+    private function createPollForPost(string $postId, array $data): void
+    {
+        $pollId = bin2hex(random_bytes(16));
+        $type = $data['poll_type'] ?? 'free';
+        $duration = $type === 'paid' ? (int)($data['poll_duration'] ?? 7) : null;
+        
+        $endsAt = $duration ? date('Y-m-d H:i:s', strtotime("+{$duration} days")) : null;
 
         db_exec(
-            'INSERT INTO reports (target_type, target_id, reporter_id, reason, status, created_at)
-             VALUES ("post", ?, ?, ?, "open", NOW())',
-            [$post['id'], auth_user_id(), $reason]
+            "INSERT INTO polls (id, post_id, question, option_a, option_b, type, ends_at, created_at) 
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            [
+                $pollId,
+                $postId,
+                trim($data['poll_question']),
+                trim($data['poll_option_a']),
+                trim($data['poll_option_b']),
+                $type,
+                $endsAt,
+                now_utc()
+            ]
         );
-
-        flash('success', 'Gracias, revisaremos este contenido.');
-        return $this->jsonOrBack(['ok' => true]);
     }
 
-    /* ============================ Helpers ============================ */
-
-    private function findPost(int $id, bool $mustBeActive = true): ?array
+    /**
+     * Procesar imágenes subidas
+     */
+    private function processImages(array $files): array
     {
-        $sql =
-            'SELECT p.id, p.user_id, p.community_id, p.title, p.body, p.images_json, p.hashtags_json,
-                    p.views, p.likes, p.dislikes, p.is_promoted, p.promoted_until, p.status, p.created_at, p.updated_at,
-                    u.username, u.avatar, u.membership, u.verified
-               FROM posts p
-               JOIN users u ON u.id = p.user_id
-              WHERE p.id = ?';
-        $row = db_row($sql, [$id]);
-        if (!$row) return null;
-        if ($mustBeActive && $row['status'] !== 'active') return null;
-        return $row;
-    }
-
-    private function authorizeOwnerOrAdmin(array $post): void
-    {
-        $me = current_user();
-        if (!$me) abort(403);
-        if ($me['role'] === 'admin') return;
-        if ((int)$me['id'] !== (int)$post['user_id']) abort(403, 'No tienes permiso para esta acción.');
-    }
-
-    private function enforcePostCooldown(array $user): void
-    {
-        // Busca minutos por plan desde config/plans.php
-        $plan   = strtolower((string)($user['membership'] ?? 'free'));
-        $plans  = config('plans.memberships') ?: [];
-        $cool   = $plans[$plan]['cooldowns']['post'] ?? 5; // fallback 5 min
-        $last   = $user['last_post_at'] ?? null;
-
-        if (!$last) return;
-
-        $remaining = $this->minutesRemaining($last, (int)$cool);
-        if ($remaining > 0) {
-            $msg = sprintf('Debes esperar %d min antes de volver a postear con tu plan %s.', $remaining, ucfirst($plan));
-            flash('error', $msg);
-            redirect('/dashboard');
-            exit;
+        $images = [];
+        
+        if (empty($files['name'][0])) {
+            return $images;
         }
-    }
 
-    private function minutesRemaining(string $lastAt, int $cooldownMin): int
-    {
-        try {
-            $last = new \DateTime($lastAt, new \DateTimeZone('UTC'));
-        } catch (\Throwable $e) {
-            return 0;
+        $uploadDir = APP_PATH . '/uploads/posts/';
+        if (!is_dir($uploadDir)) {
+            mkdir($uploadDir, 0755, true);
         }
-        $now  = new \DateTime('now', new \DateTimeZone('UTC'));
-        $diff = ($now->getTimestamp() - $last->getTimestamp()) / 60;
-        $remain = (int)ceil($cooldownMin - $diff);
-        return max(0, $remain);
-    }
 
-    private function wantsJson(): bool
-    {
-        $h = $_SERVER['HTTP_ACCEPT'] ?? '';
-        $xhr = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '';
-        return str_contains($h, 'application/json') || strcasecmp($xhr, 'XMLHttpRequest') === 0;
-    }
-
-    private function jsonOrBack(array $payload)
-    {
-        if ($this->wantsJson()) {
-            return json($payload);
+        for ($i = 0; $i < count($files['name']); $i++) {
+            if ($files['error'][$i] === UPLOAD_ERR_OK) {
+                $extension = pathinfo($files['name'][$i], PATHINFO_EXTENSION);
+                $filename = bin2hex(random_bytes(16)) . '.' . $extension;
+                $filepath = $uploadDir . $filename;
+                
+                if (move_uploaded_file($files['tmp_name'][$i], $filepath)) {
+                    $images[] = '/uploads/posts/' . $filename;
+                }
+            }
         }
-        if (($payload['ok'] ?? false) === true) {
-            flash('success', 'Acción realizada.');
+
+        return $images;
+    }
+
+    /**
+     * Extraer hashtags del texto
+     */
+    private function extractHashtags(string $text): array
+    {
+        preg_match_all('/#(\w+)/', $text, $matches);
+        return array_unique(array_map('strtolower', $matches[1]));
+    }
+
+    /**
+     * Calcular tiempo restante
+     */
+    private function calculateTimeRemaining(string $endsAt): string
+    {
+        $now = new DateTime();
+        $end = new DateTime($endsAt);
+        $diff = $now->diff($end);
+
+        if ($diff->invert) {
+            return 'Finalizada';
+        }
+
+        if ($diff->days > 0) {
+            return $diff->days . ' días restantes';
+        } elseif ($diff->h > 0) {
+            return $diff->h . ' horas restantes';
         } else {
-            flash('error', $payload['error'] ?? 'No se pudo completar la acción.');
+            return $diff->i . ' minutos restantes';
         }
-        $ref = $_SERVER['HTTP_REFERER'] ?? '/';
-        $url = parse_url($ref);
-        $safe = $ref && isset($url['path']) ? $url['path'] . (isset($url['query']) ? '?' . $url['query'] : '') : '/';
-        return redirect($safe);
     }
 }

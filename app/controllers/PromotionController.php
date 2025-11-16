@@ -223,7 +223,7 @@ class PromotionController
         if (!$pr) abort(404);
 
         $me = current_user();
-        if ($me['role'] !== 'admin' && (int)$me['id'] !== (int)$pr['user_id']) {
+        if ($me['role'] !== 'admin' && $me['id'] !== $pr['user_id']) {
             abort(403, 'No puedes cancelar esta promoción.');
         }
         if ($pr['status'] !== 'active') {
@@ -252,7 +252,7 @@ class PromotionController
         $me = current_user();
         if (!$me) abort(403);
         if ($me['role'] === 'admin') return;
-        if ((int)$post['user_id'] !== (int)$me['id']) {
+        if ($post['user_id'] !== $me['id']) {
             abort(403, 'Solo el autor o un admin puede promover este post.');
         }
     }
@@ -265,7 +265,7 @@ class PromotionController
 
         // Owner implícito o moderador
         $owner = (int) db_one('SELECT owner_id FROM communities WHERE id=?', [$communityId]);
-        if ($owner === (int)$me['id']) return;
+        if ($owner === $me['id']) return;
 
         $role = db_one('SELECT role FROM community_admins WHERE community_id=? AND user_id=?', [$communityId, $me['id']]);
         if (!$role) abort(403, 'No eres admin de esta comunidad.');

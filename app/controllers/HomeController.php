@@ -45,9 +45,9 @@ class HomeController
 
         // Comunidades activas - consulta segura sin campos que podrían no existir
         $communities = db_all(
-            'SELECT c.id, c.slug, c.title_es as title, c.desc_es as description, c.category, c.created_at
-             FROM communities c 
-             ORDER BY c.created_at DESC 
+            'SELECT c.id, c.slug, c.title, c.description, c.category, c.created_at
+             FROM communities c
+             ORDER BY c.created_at DESC
              LIMIT 8'
         );
 
@@ -88,6 +88,6 @@ class HomeController
             'stats' => $stats,
         ];
 
-        echo view('home/index', $data);
+        echo view('home/index_redesigned', $data);
     }
 }

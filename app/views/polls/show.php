@@ -81,13 +81,13 @@ $canManage = $canManage ?? true;
     <?php if ($poll['status'] === 'open' && $entryOpen && !$myEntry): ?>
         <section class="glass-card p-8 mb-8">
             <h2 class="text-2xl font-bold text-white mb-6 text-center">Emite tu Voto</h2>
-            <form method="POST" action="/polls/<?= $poll['id'] ?>/vote">
+            <form method="POST" action="/polls/<?= $poll['id'] ?>/enter">
                 <?= csrf_field() ?>
                 <div class="space-y-4">
-                    <label class="block"><input type="radio" name="option" value="a" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_a']) ?></span></div></label>
-                    <label class="block"><input type="radio" name="option" value="b" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_b']) ?></span></div></label>
+                    <label class="block"><input type="radio" name="choice" value="A" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_a']) ?></span></div></label>
+                    <label class="block"><input type="radio" name="choice" value="B" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_b']) ?></span></div></label>
                     <?php if (!empty($poll['opt_c'])): ?>
-                        <label class="block"><input type="radio" name="option" value="c" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_c']) ?></span></div></label>
+                        <label class="block"><input type="radio" name="choice" value="C" class="sr-only vote-option-input"><div class="vote-option-label p-4 rounded-lg cursor-pointer"><span class="text-lg font-semibold text-white"><?= e($poll['opt_c']) ?></span></div></label>
                     <?php endif; ?>
                 </div>
                 <?php if ($poll['type'] === 'paid'): ?>

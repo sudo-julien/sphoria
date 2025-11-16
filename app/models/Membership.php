@@ -30,8 +30,8 @@ class MembershipOrder
     public static function fromRow(array $r): self
     {
         $o = new self();
-        $o->id         = (int)$r['id'];
-        $o->user_id    = (int)$r['user_id'];
+        $o->id         = $r['id'];
+        $o->user_id    = $r['user_id'];
         $o->plan       = (string)$r['plan'];
         $o->started_at = (string)$r['started_at'];
         $o->ends_at    = (string)$r['ends_at'];
@@ -187,7 +187,7 @@ class Membership
         $row = db_row('SELECT user_id FROM memberships_orders WHERE id = ?', [$orderId]);
         if (!$row) throw new RuntimeException('Orden no encontrada.');
         db_exec('UPDATE memberships_orders SET paid = 1 WHERE id = ?', [$orderId]);
-        self::syncUserMembership((int)$row['user_id']);
+        self::syncUserMembership($row['user_id']);
     }
 
     /**
@@ -231,7 +231,7 @@ class Membership
     {
         $ids = db_all('SELECT DISTINCT user_id FROM memberships_orders');
         foreach ($ids as $r) {
-            self::syncUserMembership((int)$r['user_id']);
+            self::syncUserMembership($r['user_id']);
         }
     }
 

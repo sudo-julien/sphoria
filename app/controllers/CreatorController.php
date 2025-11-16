@@ -14,9 +14,9 @@ class CreatorController
         auth_require();
         $me = current_user();
 
-        $metrics = $this->computeMetrics((int)$me['id']);
+        $metrics = $this->computeMetrics($me['id']);
         $reqs    = $this->creatorRequirements();
-        $status  = $this->myCurrentStatus((int)$me['id']); // pending/approved/rejected/none
+        $status  = $this->myCurrentStatus($me['id']); // pending/approved/rejected/none
         $cooldownDays = $this->reapplyDays();
 
         return view('creator/apply.php', [
@@ -178,7 +178,7 @@ class CreatorController
         if (!$row) abort(404);
 
         // Métricas actuales (por si cambiaron desde que envió)
-        $metricsNow = $this->computeMetrics((int)$row['user_id']);
+        $metricsNow = $this->computeMetrics($row['user_id']);
 
         return view('admin/creator_show.php', [
             'title'      => 'Revisión de Creator',

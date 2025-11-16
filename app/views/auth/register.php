@@ -11,6 +11,12 @@ $old    = $_SESSION['old'] ?? [];
 $errors = $_SESSION['errors'] ?? [];
 unset($_SESSION['old'], $_SESSION['errors']);
 
+// Mensajes flash
+$flash_messages = [];
+if (function_exists('get_all_flash')) {
+    $flash_messages = get_all_flash();
+}
+
 function field_error(array $errors, string $key): ?string {
     if (!isset($errors[$key])) return null;
     $v = $errors[$key];
@@ -100,6 +106,18 @@ function field_error(array $errors, string $key): ?string {
             <img src="<?= e(asset('img/logo-mark.png')) ?>" alt="Sphoria" class="mx-auto h-12 w-12 mb-4"/>
             <h1 class="text-3xl font-bold text-white">Únete al Ecosistema</h1>
             <p class="mt-2 text-slate-400">Crea tu identidad en la nueva web descentralizada.</p>
+            
+            <?php if (!empty($flash_messages)): ?>
+                <div class="mt-4 space-y-2">
+                    <?php foreach ($flash_messages as $type => $messages): ?>
+                        <?php foreach ((array)$messages as $message): ?>
+                            <div class="px-4 py-3 rounded-lg <?= $type === 'error' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-green-500/20 text-green-300 border border-green-500/30' ?>">
+                                <?= e($message) ?>
+                            </div>
+                        <?php endforeach; ?>
+                    <?php endforeach; ?>
+                </div>
+            <?php endif; ?>
         </div>
 
         <form action="<?= e(app_url('/register')) ?>" method="post" novalidate>

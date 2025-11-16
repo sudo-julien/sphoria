@@ -37,7 +37,7 @@ class Report
     public static function fromRow(array $r): self
     {
         $o = new self();
-        $o->id = (int)$r['id'];
+        $o->id = $r['id'];
         $o->target_type = (string)$r['target_type'];
         $o->target_id = (int)$r['target_id'];
         $o->reporter_id = (int)$r['reporter_id'];

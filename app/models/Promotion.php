@@ -35,10 +35,10 @@ class Promotion
     public static function fromRow(array $r): self
     {
         $p = new self();
-        $p->id         = (int)$r['id'];
+        $p->id         = $r['id'];
         $p->type       = (string)$r['type'];
         $p->ref_id     = (int)$r['ref_id'];
-        $p->user_id    = (int)$r['user_id'];
+        $p->user_id    = $r['user_id'];
         $p->started_at = (string)$r['started_at'];
         $p->ends_at    = (string)$r['ends_at'];
         $p->status     = (string)$r['status'];

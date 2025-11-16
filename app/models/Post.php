@@ -40,9 +40,9 @@ class Post
     public static function fromRow(array $row): self
     {
         $p = new self();
-        $p->id             = (int)$row['id'];
+        $p->id             = $row['id'];
         $p->community_id   = $row['community_id'] !== null ? (int)$row['community_id'] : null;
-        $p->user_id        = (int)$row['user_id'];
+        $p->user_id        = $row['user_id'];
         $p->title          = (string)$row['title'];
         $p->body           = (string)$row['body'];
         $p->images         = $row['images_json'] ? (json_decode((string)$row['images_json'], true) ?: []) : [];
@@ -75,7 +75,7 @@ class Post
      */
     public static function create(array $data): self
     {
-        $user_id = (int)$data['user_id'];
+        $user_id = $data['user_id'];
         $title   = trim((string)$data['title']);
         $body    = trim((string)$data['body']);
         $community_id = array_key_exists('community_id', $data)

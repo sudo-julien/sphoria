@@ -36,7 +36,7 @@ class Poll
     public static function fromRow(array $row): self
     {
         $p = new self();
-        $p->id                    = (int)$row['id'];
+        $p->id                    = $row['id'];
         $p->creator_id            = (int)$row['creator_id'];
         $p->community_id          = $row['community_id'] !== null ? (int)$row['community_id'] : null;
         $p->question              = (string)$row['question'];
@@ -308,7 +308,7 @@ class Poll
             foreach ($winnerRows as $wr) {
                 db_exec('INSERT INTO poll_payouts (poll_id, user_id, amount_simulated, paid_at) VALUES (?, ?, ?, NULL)', [
                     $this->id,
-                    (int)$wr['user_id'],
+                    $wr['user_id'],
                     $amount_each,
                 ]);
             }
@@ -333,7 +333,7 @@ class Poll
     {
         $rows = db_all('SELECT user_id, amount_simulated AS amount, paid_at FROM poll_payouts WHERE poll_id = ? ORDER BY user_id', [$this->id]);
         return array_map(fn($r) => [
-            'user_id' => (int)$r['user_id'],
+            'user_id' => $r['user_id'],
             'amount'  => (float)$r['amount'],
             'paid_at' => $r['paid_at'] !== null ? (string)$r['paid_at'] : null,
         ], $rows);

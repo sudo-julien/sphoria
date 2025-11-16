@@ -60,7 +60,7 @@ class PromotionService
         if (!$promo) return ['ok'=>false,'error'=>'Promoción no encontrada'];
         if ($promo['status'] === 'rejected') return ['ok'=>false,'error'=>'Promoción rechazada'];
         if ($promo['status'] === 'active') return ['ok'=>true,'note'=>'Ya estaba activa'];
-        if (!$self= self::isAdmin($actorId) && ((int)$promo['user_id'] !== $actorId)) {
+        if (!$self= self::isAdmin($actorId) && ($promo['user_id'] !== $actorId)) {
             // Nota: owner del recurso también puede aprobar si deseas permitirlo.
         }
         $start = $startAt ?: self::nowUtc();
@@ -74,7 +74,7 @@ class PromotionService
 
         // Notificación
         if (class_exists('NotificationService')) {
-            try { NotificationService::promotionApproved((int)$promo['user_id'], $promo['type'], (int)$promo['ref_id'], $ends); } catch (Throwable $e) { /* ignore */ }
+            try { NotificationService::promotionApproved($promo['user_id'], $promo['type'], (int)$promo['ref_id'], $ends); } catch (Throwable $e) { /* ignore */ }
         }
         return ['ok'=>true,'id'=>$promotionId,'status'=>'active','started_at'=>$start,'ends_at'=>$ends];
     }
@@ -89,7 +89,7 @@ class PromotionService
         $st = $pdo->prepare("UPDATE promotions SET status='rejected' WHERE id=? LIMIT 1");
         $st->execute([$promotionId]);
         if (class_exists('NotificationService')) {
-            try { NotificationService::promotionRejected((int)$promo['user_id'], $promo['type'], (int)$promo['ref_id'], $reason ?: 'No cumple políticas'); } catch (Throwable $e) {}
+            try { NotificationService::promotionRejected($promo['user_id'], $promo['type'], (int)$promo['ref_id'], $reason ?: 'No cumple políticas'); } catch (Throwable $e) {}
         }
         return ['ok'=>true,'status'=>'rejected'];
     }
@@ -253,13 +253,13 @@ class PromotionService
         $ps = $pdo->query("SELECT id, promoted_until FROM posts WHERE is_promoted=1 LIMIT ".$limit)->fetchAll(PDO::FETCH_ASSOC) ?: [];
         foreach ($ps as $p) {
             $has = $pdo->prepare("SELECT 1 FROM promotions WHERE type='post' AND ref_id=? AND status='active' AND ends_at>? LIMIT 1");
-            $has->execute([(int)$p['id'], $now]); if (!$has->fetchColumn()) { self::syncFlagFor('post',(int)$p['id'],false,$p['promoted_until']); $fixed++; }
+            $has->execute([$p['id'], $now]); if (!$has->fetchColumn()) { self::syncFlagFor('post',$p['id'],false,$p['promoted_until']); $fixed++; }
         }
         // Communities
         $cs = $pdo->query("SELECT id, promoted_until FROM communities WHERE is_promoted=1 LIMIT ".$limit)->fetchAll(PDO::FETCH_ASSOC) ?: [];
         foreach ($cs as $c) {
             $has = $pdo->prepare("SELECT 1 FROM promotions WHERE type='community' AND ref_id=? AND status='active' AND ends_at>? LIMIT 1");
-            $has->execute([(int)$c['id'], $now]); if (!$has->fetchColumn()) { self::syncFlagFor('community',(int)$c['id'],false,$c['promoted_until']); $fixed++; }
+            $has->execute([$c['id'], $now]); if (!$has->fetchColumn()) { self::syncFlagFor('community',$c['id'],false,$c['promoted_until']); $fixed++; }
         }
         return ['ok'=>true,'fixed'=>$fixed];
     }

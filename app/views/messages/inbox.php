@@ -14,7 +14,7 @@ $filter = isset($filter) ? (string)$filter : (string)($_GET['filter'] ?? 'all');
 $next_cursor = isset($next_cursor) ? (string)$next_cursor : null;
 
 // --- HELPERS (Funcionalidad original) ---
-function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.png'); }
+function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.svg'); }
 function badge_membership(?string $m): string {
     $m = strtolower($m ?? '');
     return match ($m) {

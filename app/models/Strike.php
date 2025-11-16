@@ -34,8 +34,8 @@ class Strike
     public static function fromRow(array $r): self
     {
         $s = new self();
-        $s->id         = (int)$r['id'];
-        $s->user_id    = (int)$r['user_id'];
+        $s->id         = $r['id'];
+        $s->user_id    = $r['user_id'];
         $s->reason     = (string)$r['reason'];
         $s->created_at = (string)$r['created_at'];
         $s->expires_at = $r['expires_at'] !== null ? (string)$r['expires_at'] : null;
@@ -58,7 +58,7 @@ class Strike
      */
     public static function create(array $data): self
     {
-        $userId = (int)$data['user_id'];
+        $userId = $data['user_id'];
         $reason = trim((string)$data['reason']);
         if ($reason === '') throw new RuntimeException('Motivo requerido.');
         if (mb_strlen($reason) > 300) throw new RuntimeException('Motivo demasiado largo (máx 300).');
@@ -123,7 +123,7 @@ class Strike
     {
         $ids = db_all('SELECT DISTINCT user_id FROM strikes');
         foreach ($ids as $r) {
-            self::recalcUserStrikes((int)$r['user_id']);
+            self::recalcUserStrikes($r['user_id']);
         }
     }
 

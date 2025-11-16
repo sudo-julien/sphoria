@@ -184,7 +184,7 @@ $sort   = (string)($_GET['sort'] ?? 'new'); // new|old|views|followers|eng
         const verified = (it.user && it.user.verified) ? `<svg class="ml-1 inline h-4 w-4 text-emerald-300" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd" /></svg>` : '';
         tr.innerHTML = `
             <td class="px-4 py-3"><input type="checkbox" class="row-sel h-4 w-4 rounded border-slate-600 bg-slate-900 text-secondary focus:ring-secondary/50" data-id="${it.id}"></td>
-            <td class="px-4 py-3"><div class="flex items-center gap-3"><img src="${(it.user?.avatar||'<?= e(asset('img/avatar-default.png')) ?>')}" class="h-8 w-8 rounded-full object-cover"/><span class="font-semibold text-white">@${it.user?.username||'user'}</span>${verified}</div></td>
+            <td class="px-4 py-3"><div class="flex items-center gap-3"><img src="${(it.user?.avatar||'<?= e(asset('img/avatar-default.svg')) ?>')}" class="h-8 w-8 rounded-full object-cover"/><span class="font-semibold text-white">@${it.user?.username||'user'}</span>${verified}</div></td>
             <td class="px-4 py-3 text-slate-300"><div class="text-xs text-slate-400">Vistas: ${Number(it.avg_post_views||0).toLocaleString()}</div><div class="text-xs text-slate-400">Segs: ${Number(it.followers_count||0).toLocaleString()}</div></td>
             <td class="px-4 py-3"><span class="text-xs font-semibold px-2 py-1 rounded-md ${badgeCls(it.status)}">${(it.status||'pending')}</span></td>
             <td class="px-4 py-3 text-slate-400 text-xs"><time datetime="${it.created_at||''}" data-timeago>${it.created_at||''}</time></td>`;
@@ -217,7 +217,7 @@ $sort   = (string)($_GET['sort'] ?? 'new'); // new|old|views|followers|eng
             $('#d-id').textContent = String(it.id||id);
             $('#d-status').textContent = (it.status||'pending');
             $('#d-username').textContent = it.user?.username || 'user';
-            $('#d-avatar').src = it.user?.avatar || '<?= e(asset('img/avatar-default.png')) ?>';
+            $('#d-avatar').src = it.user?.avatar || '<?= e(asset('img/avatar-default.svg')) ?>';
             $('#d-profile').href = `<?= e(app_url('/profile/')) ?>${encodeURIComponent(it.user?.username||'user')}`;
             $('#d-avg').textContent = Number(it.avg_post_views||0).toLocaleString();
             $('#d-fol').textContent = Number(it.followers_count||0).toLocaleString();

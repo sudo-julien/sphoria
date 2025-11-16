@@ -19,6 +19,13 @@ function route($method, string $pattern, $handler, array $opts=[]): void {
     'pattern'=>$pattern, 'regex'=>$compiled['regex'], 'vars'=>$compiled['vars'],
     'handler'=>$handler, 'opts'=>$opts,
   ];
+
+  // Compatibilidad con tests/legacy que leen $GLOBALS['ROUTES'] como "METHOD /path" => handler
+  if (!isset($GLOBALS['ROUTES'])) $GLOBALS['ROUTES'] = [];
+  foreach ($methods as $m) {
+    $key = strtoupper($m) . ' ' . $pattern;
+    $GLOBALS['ROUTES'][$key] = $handler;
+  }
 }
 }
 
@@ -47,24 +54,58 @@ function dispatch(): void {
   $path=parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH) ?? '/';
   foreach($GLOBALS['__routes'] as $r){
     if(!in_array($method,$r['methods'],true)) continue;
-    if(!preg_match($r['regex'],$path,$m)) continue;
+  if(!preg_match($r['regex'],$path,$m)) continue;
 
     // middlewares
     if(!empty($r['opts']['middleware'])){
       foreach((array)$r['opts']['middleware'] as $mw){
         if($mw==='auth' && !auth_check()){ redirect('/login'); return; }
+        if($mw==='admin'){
+          if(!function_exists('current_user')){ http_response_code(500); echo 'Auth no disponible'; return; }
+          $u = current_user();
+          if(!$u || ($u['membership'] ?? 'free') !== 'platinum'){ http_response_code(403); echo 'Acceso denegado'; return; }
+        }
+      }
+    }
+
+    // Construir parámetros nombrados (limpia claves numéricas y castea ints)
+    $params = [];
+    foreach ($m as $k=>$v){
+      if (is_string($k)) {
+        // Si el valor luce como entero y la ruta lo especificó como \d+, casteamos
+        $params[$k] = ctype_digit((string)$v) ? (int)$v : $v;
       }
     }
 
     $h=$r['handler'];
-    if(is_callable($h)) { $h($m); return; }
+    if(is_callable($h)) { $h($params); return; }
     if(is_string($h) && strpos($h,'@')!==false){
       [$ctrl,$meth]=explode('@',$h,2);
       $fqcn="\\App\\Controllers\\{$ctrl}";
-      if(!class_exists($fqcn)){ http_response_code(500); echo "Controlador {$fqcn} no existe"; return; }
+      if(!class_exists($fqcn)){ 
+        // Intentar cargar el controlador manualmente
+        $ctrlFile = APP_PATH . "/controllers/{$ctrl}.php";
+        if(is_file($ctrlFile)) {
+          require_once $ctrlFile;
+        }
+        if(!class_exists($fqcn)){ 
+          http_response_code(500); 
+          echo "Controlador {$fqcn} no existe"; 
+          return; 
+        }
+      }
       $obj=new $fqcn;
       if(!method_exists($obj,$meth)){ http_response_code(500); echo "Método {$meth} no existe en {$fqcn}"; return; }
-      $obj->{$meth}($m); return;
+      // Despacha con parámetros en el orden declarado por la ruta
+      if (!empty($params)) {
+        $ordered = [];
+        foreach ($r['vars'] as $vn) {
+          if (array_key_exists($vn, $params)) $ordered[] = $params[$vn];
+        }
+        $obj->{$meth}(...$ordered);
+      }
+      else { $obj->{$meth}(); }
+      return;
     }
     http_response_code(500); echo "Handler inválido"; return;
   }

@@ -18,7 +18,7 @@ $me = current_user();
 $title = 'Chat con @' . (string)($other['username'] ?? 'usuario');
 
 // --- HELPERS (Funcionalidad original) ---
-function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.png'); }
+function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.svg'); }
 function badge_membership(?string $m): string {
     $m = strtolower($m ?? '');
     return match ($m) {

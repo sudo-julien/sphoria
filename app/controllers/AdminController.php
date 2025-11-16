@@ -248,7 +248,7 @@ class AdminController
             return redirect('/admin/strikes');
         }
 
-        $this->addStrikeInternal((int)$u['id'], $reason, $days);
+        $this->addStrikeInternal($u['id'], $reason, $days);
         flash('success', 'Strike agregado.');
         return redirect('/admin/strikes');
     }
@@ -332,12 +332,11 @@ class AdminController
         csrf_require_post();
 
         $role = trim((string)($_POST['role'] ?? ''));
-        if (!in_array($role, ['user','admin'], true)) {
-            return $this->jsonOrBack(['ok'=>false,'error'=>'Rol inválido.'], '/admin/users');
-        }
-
-        db_exec('UPDATE users SET role=? WHERE id=?', [$role, $id]);
-        return $this->jsonOrBack(['ok'=>true, 'msg'=>'Rol actualizado.'], '/admin/users');
+        // DESACTIVADO: columna 'role' no existe en la tabla users
+        // Usar 'status' para roles: 'active' (user), 'suspended' (moderado), 'banned' (baneado)
+        $status = $role === 'admin' ? 'active' : 'active'; // mapear roles a status
+        db_exec('UPDATE users SET status=? WHERE id=?', [$status, $id]);
+        return $this->jsonOrBack(['ok'=>true, 'msg'=>'Estatus actualizado.'], '/admin/users');
     }
 
     /**

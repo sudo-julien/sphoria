@@ -12,7 +12,8 @@ $pageTitle    = isset($title) && $title ? ($title . ' • ' . $baseTitle) : $bas
 $description  = $meta_description ?? 'Sphoria: La nueva dimensión de las redes sociales cripto, construida por y para la comunidad.';
 $canonicalUrl = $canonical ?? url($_SERVER['REQUEST_URI'] ?? '/');
 $csrfToken    = csrf_token();
-$me           = current_user();
+// Patrón defensivo: asegurar que $me siempre sea un array válido
+$me           = (array)(current_user() ?? []);
 ?>
 <!DOCTYPE html>
 <html lang="<?= e($locale) ?>" class="h-full scroll-smooth">
@@ -32,6 +33,11 @@ $me           = current_user();
     <meta property="og:site_name" content="Sphoria">
     <meta property="og:image" content="<?= e(asset('img/og-default.svg')) ?>">
     <meta name="twitter:card" content="summary_large_image">
+
+    <!-- CSRF Token para JavaScript -->
+    <meta name="csrf-token" content="<?= e($csrfToken) ?>">
+    <!-- User ID para JavaScript -->
+    <meta name="user-id" content="<?= e($me['id'] ?? '') ?>">
 
     <!-- Theme color (solo para navegadores compatibles) -->
     <meta name="theme-color" content="#0D0C14" media="(prefers-color-scheme: dark)">
@@ -120,10 +126,10 @@ $me           = current_user();
         const meta = document.querySelector('meta[name="csrf-token"]');
         const csrf = meta ? meta.getAttribute('content') : '';
         // Usuario mínimo para el front (no exponer datos sensibles)
-        const me = <?php if ($me) {
+        const me = <?php if ($me && !empty($me['id'])) {
             echo json_encode([
-                'id' => (int)$me['id'],
-                'username' => (string)$me['username'],
+                'id' => (string)($me['id'] ?? ''),
+                'username' => (string)($me['username'] ?? 'user'),
                 'membership' => (string)($me['membership'] ?? 'none'),
                 'creator' => (bool)($me['creator'] ?? false),
                 'verified' => (bool)($me['verified'] ?? false),
@@ -160,6 +166,15 @@ $me           = current_user();
     </script>
 
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/metamask.js')) ?>" defer></script>
+    <script>
+        // Verificar si MetaMask está disponible
+        if (typeof window.ethereum !== 'undefined') {
+            console.log('MetaMask está disponible');
+        } else {
+            console.log('MetaMask no está disponible');
+        }
+    </script>
 
     <?php if (!empty($page_scripts)): ?>
         <?= $page_scripts ?>

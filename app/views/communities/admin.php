@@ -214,7 +214,7 @@ function timeago_tag($dt){ return '<time datetime="'.e((string)$dt).'" data-time
                 <tr>
                     <td>
                         <a href="<?= e(app_url('/profile/'.urlencode((string)($m['username']??'user')))) ?>" class="flex items-center gap-3 group">
-                            <img src="<?= ($m['avatar']??null)?asset('uploads/avatars/'.ltrim($m['avatar'],'/')):asset('img/avatar-default.png') ?>" class="h-8 w-8 rounded-full object-cover">
+                            <img src="<?= ($m['avatar']??null)?asset('uploads/avatars/'.ltrim($m['avatar'],'/')):asset('img/avatar-default.svg') ?>" class="h-8 w-8 rounded-full object-cover">
                             <span class="font-semibold text-white group-hover:underline">@<?= e((string)($m['username']??'user')) ?></span>
                         </a>
                     </td>

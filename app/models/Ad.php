@@ -36,7 +36,7 @@ class Ad
     public static function fromRow(array $r): self
     {
         $a = new self();
-        $a->id        = (int)$r['id'];
+        $a->id        = $r['id'];
         $a->owner_id  = (int)$r['owner_id'];
         $a->placement = (string)$r['placement'];
         $a->image     = (string)$r['image'];

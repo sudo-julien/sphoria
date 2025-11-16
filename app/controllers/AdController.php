@@ -305,7 +305,7 @@ class AdController
         if ($me['role'] === 'admin') return $ad;
 
         if ($ad['placement'] === 'profile') {
-            if ((int)$ad['owner_id'] !== (int)$me['id']) abort(403);
+            if ((int)$ad['owner_id'] !== $me['id']) abort(403);
         } else { // community
             $this->authorizeCommunityAdmin((int)$ad['owner_id']); // owner_id = community_id
         }
@@ -347,7 +347,7 @@ class AdController
         if ($me['role'] === 'admin') return;
 
         $owner = (int) db_one('SELECT owner_id FROM communities WHERE id=?', [$communityId]);
-        if ($owner === (int)$me['id']) return;
+        if ($owner === $me['id']) return;
 
         $role = db_one('SELECT role FROM community_admins WHERE community_id=? AND user_id=?', [$communityId, $me['id']]);
         if (!$role) abort(403, 'No eres admin de esta comunidad.');
@@ -366,7 +366,7 @@ class AdController
               WHERE ca.user_id = ?',
             [$userId, $userId]
         );
-        return array_map(fn($r) => (int)$r['id'], $rows ?: []);
+        return array_map(fn($r) => $r['id'], $rows ?: []);
     }
 
     /** Metadatos de comunidades (id, slug, title) donde el usuario administra. */

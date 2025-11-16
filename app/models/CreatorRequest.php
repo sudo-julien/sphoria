@@ -33,8 +33,8 @@ class CreatorRequest
     public static function fromRow(array $r): self
     {
         $o = new self();
-        $o->id              = (int)$r['id'];
-        $o->user_id         = (int)$r['user_id'];
+        $o->id              = $r['id'];
+        $o->user_id         = $r['user_id'];
         $o->avg_post_views  = (float)$r['avg_post_views'];
         $o->followers_count = (int)$r['followers_count'];
         $o->status          = (string)$r['status'];

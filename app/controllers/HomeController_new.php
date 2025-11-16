@@ -31,7 +31,7 @@ class HomeController
 
         // Comunidades activas
         $communities = db_all(
-            'SELECT c.id, c.slug, c.title_es as title, c.desc_es as description, c.category, c.members_count
+            'SELECT c.id, c.slug, c.title, c.description, c.category, c.members_count
              FROM communities c 
              WHERE c.status = "active" 
              ORDER BY c.members_count DESC 

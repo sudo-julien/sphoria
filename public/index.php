@@ -130,6 +130,10 @@ try {
     } elseif (class_exists('Router')) {
         Router::dispatch($method, $uri);
         $dispatched = true;
+    } elseif (function_exists('dispatch')) {
+        // Soporta el router simple basado en funciones
+        dispatch();
+        $dispatched = true;
     }
 
     if (!$dispatched) {

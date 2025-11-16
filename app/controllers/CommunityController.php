@@ -21,7 +21,7 @@ class CommunityController
 
         if (!empty($_GET['q'])) {
             $q = '%' . trim((string)$_GET['q']) . '%';
-            $wheres[] = '(c.title_es LIKE ? OR c.desc_es LIKE ?)';
+            $wheres[] = '(c.title LIKE ? OR c.description LIKE ?)';
             $params[] = $q; $params[] = $q;
         }
 
@@ -31,19 +31,20 @@ class CommunityController
             $params[] = $cat;
         }
 
-        if (isset($_GET['promoted']) && $_GET['promoted'] == '1') {
-            $wheres[] = '(c.is_promoted = 1 AND (c.promoted_until IS NULL OR c.promoted_until > NOW()))';
-        }
+        // Remover filtro de promoción ya que la columna no existe
+        // if (isset($_GET['promoted']) && $_GET['promoted'] == '1') {
+        //     $wheres[] = '(c.is_promoted = 1 AND (c.promoted_until IS NULL OR c.promoted_until > NOW()))';
+        // }
 
         $rows = db_all(
-            "SELECT c.id, c.slug, c.title_es AS title, c.desc_es AS description, c.category,
-                    c.is_promoted, c.promoted_until, c.created_at,
+            "SELECT c.id, c.slug, c.title, c.description, c.category,
+                    c.created_at,
                     u.username AS owner_username, u.avatar AS owner_avatar,
                     (SELECT COUNT(*) FROM posts p WHERE p.community_id = c.id AND p.status='active') AS posts_count
                FROM communities c
-               JOIN users u ON u.id = c.owner_id
+               JOIN users u ON u.id = c.created_by
               WHERE " . implode(' AND ', $wheres) . "
-              ORDER BY c.is_promoted DESC, c.created_at DESC
+              ORDER BY c.created_at DESC
               LIMIT ? OFFSET ?",
             array_merge($params, [$limit, $offset])
         );
@@ -96,7 +97,7 @@ class CommunityController
 
         // ¿Soy admin local?
         $me = current_user();
-        $isLocalAdmin = $me ? $this->isCommunityAdmin($c['id'], (int)$me['id']) : false;
+        $isLocalAdmin = $me ? $this->isCommunityAdmin($c['id'], $me['id']) : false;
 
         return view('communities/show.php', [
             'title'        => $c['title'],
@@ -131,40 +132,47 @@ class CommunityController
         auth_require();
         csrf_require_post();
 
-        $title = trim($_POST['title'] ?? '');
-        $desc  = trim($_POST['description'] ?? '');
-        $cat   = strtoupper(trim($_POST['category'] ?? ''));
+        try {
+            $title = trim($_POST['title'] ?? '');
+            $desc  = trim($_POST['description'] ?? '');
+            $cat   = strtoupper(trim($_POST['category'] ?? ''));
 
-        $errors = [];
-        if (mb_strlen($title) < 3 || mb_strlen($title) > 80) $errors[] = 'El título debe tener entre 3 y 80 caracteres.';
-        if (!in_array($cat, $this->allowedCategories, true)) $errors[] = 'Categoría inválida.';
-        if (mb_strlen($desc) > 800) $errors[] = 'La descripción no puede exceder 800 caracteres.';
+            $errors = [];
+            if (mb_strlen($title) < 3 || mb_strlen($title) > 80) $errors[] = 'El título debe tener entre 3 y 80 caracteres.';
+            if (!in_array($cat, $this->allowedCategories, true)) $errors[] = 'Categoría inválida.';
+            if (mb_strlen($desc) > 800) $errors[] = 'La descripción no puede exceder 800 caracteres.';
 
-        // Slug tentativo y unicidad (solo para prevenir colisiones; la inserción real será en el endpoint API)
-        $slug = slugify($title);
-        if ($slug === '') $errors[] = 'No pudimos generar un slug válido para el título.';
-        $dup = (int) db_one('SELECT COUNT(*) FROM communities WHERE slug = ?', [$slug]);
-        if ($dup > 0) {
-            // permite que el endpoint API agregue sufijo, pero avisamos para que el usuario lo sepa
-            $slug .= '-' . strtolower(random_str(4));
-        }
+            // Slug tentativo y unicidad (solo para prevenir colisiones; la inserción real será en el endpoint API)
+            $slug = slugify($title);
+            if ($slug === '') $errors[] = 'No pudimos generar un slug válido para el título.';
+            $dup = (int) db_one('SELECT COUNT(*) FROM communities WHERE slug = ?', [$slug]);
+            if ($dup > 0) {
+                // permite que el endpoint API agregue sufijo, pero avisamos para que el usuario lo sepa
+                $slug .= '-' . strtolower(random_str(4));
+            }
 
-        if (!empty($errors)) {
-            flash('error', implode(' ', $errors));
-            $_SESSION['_old_community'] = ['title'=>$title, 'description'=>$desc, 'category'=>$cat];
+            if (!empty($errors)) {
+                flash('error', implode(' ', $errors));
+                $_SESSION['_old_community'] = ['title'=>$title, 'description'=>$desc, 'category'=>$cat];
+                return redirect('/communities/create');
+            }
+
+            // Payload a sesión para que lo consuma /api/pay_create_community.php
+            $_SESSION['pending_create_community'] = [
+                'title' => $title,
+                'description'  => $desc,
+                'category' => $cat,
+                'slug'     => $slug,
+            ];
+
+            // Redirige al endpoint de "pago simulado" que hará el INSERT y asignará owner
+            return redirect('/api/pay_create_community.php');
+            
+        } catch (Throwable $e) {
+            error_log("Error en CommunityController::store: " . $e->getMessage());
+            flash('error', 'Ocurrió un error al procesar la solicitud. Inténtalo de nuevo.');
             return redirect('/communities/create');
         }
-
-        // Payload a sesión para que lo consuma /api/pay_create_community.php
-        $_SESSION['pending_create_community'] = [
-            'title_es' => $title,
-            'desc_es'  => $desc,
-            'category' => $cat,
-            'slug'     => $slug,
-        ];
-
-        // Redirige al endpoint de "pago simulado" que hará el INSERT y asignará owner
-        return redirect('/api/pay_create_community.php');
     }
 
     /**
@@ -173,26 +181,32 @@ class CommunityController
      */
     public function admin(string $slug)
     {
-        auth_require();
-        $c = $this->findBySlug($slug);
-        if (!$c) abort(404);
-        $this->authorizeLocalAdmin($c['id']);
+        try {
+            auth_require();
+            $c = $this->findBySlug($slug);
+            if (!$c) abort(404);
+            $this->authorizeLocalAdmin($c['id']);
 
-        $mods = db_all(
-            'SELECT ca.user_id, ca.role, u.username, u.avatar, u.verified
-               FROM community_admins ca
-               JOIN users u ON u.id = ca.user_id
-              WHERE ca.community_id = ?
-              ORDER BY FIELD(ca.role, "owner","moderator"), u.username',
-            [$c['id']]
-        );
+            $mods = db_all(
+                'SELECT ca.user_id, ca.role, u.username, u.avatar, u.verified
+                   FROM community_admins ca
+                   JOIN users u ON u.id = ca.user_id
+                  WHERE ca.community_id = ?
+                  ORDER BY FIELD(ca.role, "owner","moderator"), u.username',
+                [$c['id']]
+            );
 
-        return view('communities/admin.php', [
-            'title'      => 'Administrar comunidad',
-            'community'  => $c,
-            'moderators' => $mods,
-            'allowedCategories' => $this->allowedCategories,
-        ]);
+            return view('communities/admin.php', [
+                'title'      => 'Administrar comunidad',
+                'community'  => $c,
+                'moderators' => $mods,
+                'allowedCategories' => $this->allowedCategories,
+            ]);
+        } catch (Throwable $e) {
+            error_log("Error en CommunityController::admin: " . $e->getMessage());
+            flash('error', 'Ocurrió un error al cargar la administración de la comunidad.');
+            return redirect('/communities');
+        }
     }
 
     /**
@@ -208,7 +222,7 @@ class CommunityController
         if (!$c) abort(404);
 
         $me = current_user();
-        $isOwner = (int)$c['owner_id'] === (int)$me['id'];
+        $isOwner = (int)$c['created_by'] === $me['id'];
         $this->authorizeLocalAdmin($c['id']); // owner o moderator
 
         $newTitle = trim($_POST['title'] ?? $c['title']);
@@ -238,7 +252,7 @@ class CommunityController
 
         db_exec(
             'UPDATE communities
-                SET title_es = ?, desc_es = ?, category = ?, slug = ?, updated_at = NOW()
+                SET title = ?, description = ?, category = ?, slug = ?, updated_at = NOW()
               WHERE id = ?',
             [$isOwner ? $newTitle : $c['title'], $newDesc, $isOwner ? $newCat : $c['category'], $slugToSet, $c['id']]
         );
@@ -261,7 +275,7 @@ class CommunityController
         if (!$c) abort(404);
 
         $me = current_user();
-        if ((int)$c['owner_id'] !== (int)$me['id']) abort(403, 'Solo el propietario puede agregar moderadores.');
+        if ((int)$c['created_by'] !== $me['id']) abort(403, 'Solo el propietario puede agregar moderadores.');
 
         $username = trim($_POST['username'] ?? '');
         if (!preg_match('/^[a-z0-9._]{3,20}$/i', $username)) {
@@ -274,7 +288,7 @@ class CommunityController
             flash('error', 'Usuario no encontrado.');
             return redirect('/c/' . urlencode($c['slug']) . '/admin');
         }
-        if ((int)$u['id'] === (int)$c['owner_id']) {
+        if ($u['id'] === (int)$c['created_by']) {
             flash('error', 'El propietario ya administra la comunidad.');
             return redirect('/c/' . urlencode($c['slug']) . '/admin');
         }
@@ -304,7 +318,7 @@ class CommunityController
         if (!$c) abort(404);
 
         $me = current_user();
-        if ((int)$c['owner_id'] !== (int)$me['id']) abort(403, 'Solo el propietario puede quitar moderadores.');
+        if ((int)$c['created_by'] !== $me['id']) abort(403, 'Solo el propietario puede quitar moderadores.');
 
         $userId = (int)($_POST['user_id'] ?? 0);
         if ($userId <= 0) {
@@ -358,11 +372,11 @@ class CommunityController
     private function findBySlug(string $slug): ?array
     {
         $row = db_row(
-            'SELECT c.id, c.slug, c.title_es AS title, c.desc_es AS `desc`, c.category,
+            'SELECT c.id, c.slug, c.title, c.description, c.category,
                     c.is_promoted, c.promoted_until, c.created_at, c.updated_at,
-                    c.owner_id, u.username AS owner_username, u.avatar AS owner_avatar
+                    c.created_by, u.username AS owner_username, u.avatar AS owner_avatar
                FROM communities c
-               JOIN users u ON u.id = c.owner_id
+               JOIN users u ON u.id = c.created_by
               WHERE c.slug = ?',
             [$slug]
         );
@@ -372,9 +386,9 @@ class CommunityController
     private function findById(int $id): ?array
     {
         $row = db_row(
-            'SELECT c.id, c.slug, c.title_es AS title, c.desc_es AS `desc`, c.category,
+            'SELECT c.id, c.slug, c.title, c.description, c.category,
                     c.is_promoted, c.promoted_until, c.created_at, c.updated_at,
-                    c.owner_id
+                    c.created_by
                FROM communities c
               WHERE c.id = ?',
             [$id]
@@ -385,7 +399,7 @@ class CommunityController
     private function isCommunityAdmin(int $communityId, int $userId): bool
     {
         // Owner implícito + tabla community_admins
-        $owner = (int) db_one('SELECT owner_id FROM communities WHERE id=?', [$communityId]);
+        $owner = (int) db_one('SELECT created_by FROM communities WHERE id=?', [$communityId]);
         if ($owner === $userId) return true;
 
         $role = db_one('SELECT role FROM community_admins WHERE community_id=? AND user_id=?', [$communityId, $userId]);
@@ -397,7 +411,7 @@ class CommunityController
         $me = current_user();
         if (!$me) abort(403);
         if ($me['role'] === 'admin') return; // superadmin global
-        if (!$this->isCommunityAdmin($communityId, (int)$me['id'])) {
+        if (!$this->isCommunityAdmin($communityId, $me['id'])) {
             abort(403, 'No tienes permisos de administración en esta comunidad.');
         }
     }

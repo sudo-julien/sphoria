@@ -16,7 +16,7 @@ $wallet = (string)($u['wallet_address'] ?? '');
 $membership = (string)($u['membership'] ?? 'none');
 $links_json = (string)($u['links_json'] ?? '');
 
-function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.png'); }
+function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.svg'); }
 
 $links = [];
 if ($links_json){ $arr = json_decode($links_json, true); if (is_array($arr)) $links = $arr; }
@@ -157,7 +157,7 @@ $common_links = [
         const url=URL.createObjectURL(f); avatarPreview.src=url; pvAvatar.src=url;
     });
     $('#btn-remove-avatar')?.addEventListener('click', async ()=>{
-        try{ const res=await (window.apiFetch||fetch)(`<?= e(app_url('/api/profile_remove_avatar.php')) ?>`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ _csrf: '<?= e(csrf_token()) ?>' }) }); const d=await res.json(); if(d&&d.ok){ const def='<?= e(asset('img/avatar-default.png')) ?>'; avatarPreview.src=def; pvAvatar.src=def; toast&&toast('Avatar eliminado',{type:'success'}); } else throw 0; }catch(e){ toast&&toast('No se pudo eliminar el avatar',{type:'error'}); }
+    try{ const res=await (window.apiFetch||fetch)(`<?= e(app_url('/api/profile_remove_avatar.php')) ?>`, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ _csrf: '<?= e(csrf_token()) ?>' }) }); const d=await res.json(); if(d&&d.ok){ const def='<?= e(asset('img/avatar-default.svg')) ?>'; avatarPreview.src=def; pvAvatar.src=def; toast&&toast('Avatar eliminado',{type:'success'}); } else throw 0; }catch(e){ toast&&toast('No se pudo eliminar el avatar',{type:'error'}); }
     });
 
     // --- LINKS DINÁMICOS ---

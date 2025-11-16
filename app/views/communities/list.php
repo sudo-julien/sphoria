@@ -8,6 +8,9 @@
 
 // --- LÓGICA PHP ORIGINAL (100% CONSERVADA) ---
 $title = 'Explorar comunidades';
+// Patrón defensivo: asegurar acceso seguro al usuario actual
+$currentUser = (array)(current_user() ?? []);
+$currentUserId = (int)($currentUser['id'] ?? 0);
 $communities = is_array($communities ?? null) ? $communities : [];
 $q = isset($q) ? (string)$q : (string)($_GET['q'] ?? '');
 $category = isset($category) ? (string)$category : (string)($_GET['category'] ?? '');
@@ -40,11 +43,11 @@ function community_card(array $c): string {
     $image = (string)($c['image'] ?? '');
     $members = (int)($c['members'] ?? 0);
     $posts = (int)($c['posts'] ?? 0);
-    $isOwner = !empty($c['owner_id']) && (current_user()['id'] ?? null) === (int)$c['owner_id'];
+    $isOwner = !empty($c['owner_id']) && $currentUserId > 0 && $currentUserId === (int)$c['owner_id'];
     $isJoined = !empty($c['joined']);
     $isPromoted = !empty($c['is_promoted']) && (!isset($c['promoted_until']) || strtotime((string)$c['promoted_until']) > time());
     $href = app_url('/c/' . urlencode($slug));
-    $img = $image ? (str_starts_with($image, 'http') ? $image : asset('uploads/communities/' . ltrim($image, '/'))) : asset('img/community-default.png');
+    $img = $image ? (str_starts_with($image, 'http') ? $image : asset('uploads/communities/' . ltrim($image, '/'))) : asset('img/community-default.svg');
     ob_start(); ?>
     <article class="community-card group glass-card interactive-card flex flex-col p-0 animate-on-scroll">
         <div class="card-glow"></div>

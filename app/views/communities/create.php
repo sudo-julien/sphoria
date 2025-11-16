@@ -172,7 +172,7 @@ function field_error(array $errors, string $key): ?string {
             <div class="form-section">
                 <h2 class="text-xl font-bold text-white mb-4">Vista Previa en Vivo</h2>
                 <article class="relative overflow-hidden rounded-xl border border-white/10 bg-slate-800/50">
-                    <div class="h-32 w-full bg-slate-700"><img id="pv-img" src="<?= e(asset('img/community-default.png')) ?>" alt="banner preview" class="h-full w-full object-cover"/></div>
+                    <div class="h-32 w-full bg-slate-700"><img id="pv-img" src="<?= e(asset('img/community-default.svg')) ?>" alt="banner preview" class="h-full w-full object-cover"/></div>
                     <div class="p-4">
                         <div class="flex justify-between items-start gap-2 mb-2">
                             <h3 class="font-bold text-white leading-tight" id="pv-title">(sin nombre)</h3>

@@ -34,7 +34,7 @@ class Community
     public static function fromRow(array $row): self
     {
         $c = new self();
-        $c->id              = (int)$row['id'];
+        $c->id              = $row['id'];
         $c->owner_id        = (int)$row['owner_id'];
         $c->title_es        = $row['title_es'] !== null ? (string)$row['title_es'] : null;
         $c->title_en        = $row['title_en'] !== null ? (string)$row['title_en'] : null;
@@ -205,7 +205,7 @@ class Community
     public function admins(): array
     {
         $rows = db_all('SELECT user_id, role FROM community_admins WHERE community_id = ? ORDER BY role DESC', [$this->id]);
-        return array_map(fn($r) => ['user_id' => (int)$r['user_id'], 'role' => (string)$r['role']], $rows);
+        return array_map(fn($r) => ['user_id' => $r['user_id'], 'role' => (string)$r['role']], $rows);
     }
 
     public function addModerator(int $userId): void
@@ -316,14 +316,14 @@ class Community
     public function latestPosts(int $limit = 10): array
     {
         $rows = db_all('SELECT id, title, created_at FROM posts WHERE community_id = ? AND status = "active" ORDER BY id DESC LIMIT ?', [$this->id, $limit]);
-        return array_map(fn($r) => ['id' => (int)$r['id'], 'title' => (string)$r['title'], 'created_at' => (string)$r['created_at']], $rows);
+        return array_map(fn($r) => ['id' => $r['id'], 'title' => (string)$r['title'], 'created_at' => (string)$r['created_at']], $rows);
     }
 
     /** @return array<int, array{id:int,image:string,url:string}> */
     public function activeAds(int $limit = 5): array
     {
         $rows = db_all('SELECT id, image, url FROM ads WHERE owner_id = ? AND placement = "community" AND active = 1 ORDER BY id DESC LIMIT ?', [$this->id, $limit]);
-        return array_map(fn($r) => ['id' => (int)$r['id'], 'image' => (string)$r['image'], 'url' => (string)$r['url']], $rows);
+        return array_map(fn($r) => ['id' => $r['id'], 'image' => (string)$r['image'], 'url' => (string)$r['url']], $rows);
     }
 
     /* =============================

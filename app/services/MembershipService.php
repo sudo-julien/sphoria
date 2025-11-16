@@ -147,7 +147,7 @@ class MembershipService
                 'plan'     => $userPlan, // por velocidad
                 'active'   => true,
                 'ends_at'  => $active['ends_at'],
-                'order_id' => (int)$active['id'],
+                'order_id' => $active['id'],
             ];
         }
         // Si no hay orden activa pero el campo users.membership ≠ none, sincroniza a none.

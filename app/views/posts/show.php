@@ -15,7 +15,7 @@
  * Helpers: e(), asset(), app_url(), csrf_token(), current_user().
  */
 
-$me = current_user();
+$me = (array)(current_user() ?? []); // Patrón defensivo
 $post = (array)($post ?? []);
 $comments = is_array($comments ?? null) ? $comments : [];
 $related = is_array($related ?? null) ? $related : [];
@@ -68,7 +68,7 @@ function image_src($url): string {
   $u = (string)$url; return str_starts_with($u,'http') ? $u : asset('uploads/posts/' . ltrim($u, '/'));
 }
 
-$avatar = $user['avatar'] ?? null; $avatarUrl = $avatar ? asset('uploads/avatars/' . ltrim($avatar, '/')) : asset('img/avatar-default.png');
+$avatar = $user['avatar'] ?? null; $avatarUrl = $avatar ? asset('uploads/avatars/' . ltrim($avatar, '/')) : asset('img/avatar-default.svg');
 
 ?>
 
@@ -171,7 +171,7 @@ $avatar = $user['avatar'] ?? null; $avatarUrl = $avatar ? asset('uploads/avatars
         <div class="divide-y divide-white/10">
             <?php if (empty($comments)): ?>
                 <div class="p-8 text-center text-slate-400">Sé el primero en dejar un comentario.</div>
-            <?php else: foreach ($comments as $c): $cu=(array)($c['user']??[]); $cid=(int)($c['id']??0); $cavatar=$cu['avatar']??null; $cavatarUrl=$cavatar?asset('uploads/avatars/'.ltrim($cavatar,'/')):asset('img/avatar-default.png'); ?>
+            <?php else: foreach ($comments as $c): $cu=(array)($c['user']??[]); $cid=(int)($c['id']??0); $cavatar=$cu['avatar']??null; $cavatarUrl=$cavatar?asset('uploads/avatars/'.ltrim($cavatar,'/')):asset('img/avatar-default.svg'); ?>
                 <article class="p-6 flex items-start gap-4">
                     <img src="<?= e($cavatarUrl) ?>" alt="avatar" class="h-10 w-10 rounded-full object-cover flex-shrink-0"/>
                     <div class="min-w-0 flex-1">
@@ -190,7 +190,7 @@ $avatar = $user['avatar'] ?? null; $avatarUrl = $avatar ? asset('uploads/avatars
         <footer class="p-6 border-t border-white/10">
             <?php if ($me): ?>
                 <form id="form-comment" action="<?= e(app_url('/api/create_comment.php')) ?>" method="post" class="flex items-start gap-3">
-                    <img src="<?= e($me['avatar'] ? asset('uploads/avatars/'.ltrim($me['avatar'],'/')) : asset('img/avatar-default.png')) ?>" class="h-10 w-10 rounded-full object-cover flex-shrink-0" alt="Tu avatar">
+                    <img src="<?= e($me['avatar'] ? asset('uploads/avatars/'.ltrim($me['avatar'],'/')) : asset('img/avatar-default.svg')) ?>" class="h-10 w-10 rounded-full object-cover flex-shrink-0" alt="Tu avatar">
                     <input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="post_id" value="<?= $id ?>">
                     <textarea name="body" id="comment_body" rows="1" placeholder="Añade tu comentario..." class="form-input flex-grow resize-none" required></textarea>
                     <button type="submit" class="form-button form-button-primary">Enviar</button>

@@ -59,7 +59,7 @@ function username_link(array $u): string {
 
 function post_card(array $p): string {
     $user = (array)($p['user'] ?? []);
-    $avatarUrl = ($user['avatar'] ?? null) ? image_src($user['avatar'],'avatars') : asset('img/avatar-default.png');
+    $avatarUrl = ($user['avatar'] ?? null) ? image_src($user['avatar'],'avatars') : asset('img/avatar-default.svg');
     $createdAt = (string)($p['created_at'] ?? '');
     $imgUrl = null;
     if (!empty($p['images'][0]['url'])) { $imgUrl = image_src($p['images'][0]['url']); }
@@ -146,7 +146,7 @@ function post_card(array $p): string {
 <div class="mx-auto max-w-7xl px-4">
     <section class="mb-8 animate-on-scroll">
         <div class="relative h-80 w-full rounded-3xl overflow-hidden border border-white/10 glass-card p-0">
-            <?php $cover = $image ? image_src($image, 'communities') : asset('img/community-default.png'); ?>
+            <?php $cover = $image ? image_src($image, 'communities') : asset('img/community-default.svg'); ?>
             <img src="<?= e($cover) ?>" alt="Banner de la comunidad" class="h-full w-full object-cover"/>
             <div class="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent"></div>
             <div class="absolute bottom-0 left-0 right-0 p-8">
@@ -212,7 +212,7 @@ function post_card(array $p): string {
                 <ul class="space-y-3">
                     <?php foreach ($mods as $md): ?>
                         <li class="flex items-center gap-3">
-                            <img src="<?= ($md['avatar']??null) ? image_src($md['avatar'],'avatars') : asset('img/avatar-default.png') ?>" class="h-9 w-9 rounded-full object-cover">
+                            <img src="<?= ($md['avatar']??null) ? image_src($md['avatar'],'avatars') : asset('img/avatar-default.svg') ?>" class="h-9 w-9 rounded-full object-cover">
                             <?= username_link((array)$md) ?>
                         </li>
                     <?php endforeach; ?>

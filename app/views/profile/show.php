@@ -30,7 +30,7 @@ $sort = isset($sort) ? (string)$sort : (string)($_GET['sort'] ?? 'new');
 $me = current_user();
 
 // --- HELPERS (Funcionalidad original) ---
-function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.png'); }
+function avatar_src($a){ return $a ? asset('uploads/avatars/'.ltrim((string)$a,'/')) : asset('img/avatar-default.svg'); }
 function image_src($url, $base='posts'){ $u=(string)$url; return str_starts_with($u,'http')?$u:asset('uploads/'.$base.'/'.ltrim($u,'/')); }
 
 // --- HELPERS DE UI (REDiseñados para estética) ---

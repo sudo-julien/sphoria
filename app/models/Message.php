@@ -24,7 +24,7 @@ class MessageThread
     public static function fromRow(array $r): self
     {
         $t = new self();
-        $t->id = (int)$r['id'];
+        $t->id = $r['id'];
         $t->user_a = (int)$r['user_a'];
         $t->user_b = (int)$r['user_b'];
         $t->last_msg_at = (string)$r['last_msg_at'];
@@ -94,7 +94,7 @@ class Message
     public static function fromRow(array $r): self
     {
         $m = new self();
-        $m->id = (int)$r['id'];
+        $m->id = $r['id'];
         $m->thread_id = (int)$r['thread_id'];
         $m->sender_id = (int)$r['sender_id'];
         $m->body = (string)$r['body'];

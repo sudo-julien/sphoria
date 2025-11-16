@@ -89,14 +89,14 @@ class Follow
     public static function followers(int $userId, int $limit = 50, int $offset = 0): array
     {
         $rows = db_all('SELECT follower_id AS user_id, created_at FROM follows WHERE followed_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?', [$userId, $limit, $offset]);
-        return array_map(fn($r) => ['user_id' => (int)$r['user_id'], 'created_at' => (string)$r['created_at']], $rows);
+        return array_map(fn($r) => ['user_id' => $r['user_id'], 'created_at' => (string)$r['created_at']], $rows);
     }
 
     /** @return array<int,array{user_id:int,created_at:string}> */
     public static function following(int $userId, int $limit = 50, int $offset = 0): array
     {
         $rows = db_all('SELECT followed_id AS user_id, created_at FROM follows WHERE follower_id = ? ORDER BY created_at DESC LIMIT ? OFFSET ?', [$userId, $limit, $offset]);
-        return array_map(fn($r) => ['user_id' => (int)$r['user_id'], 'created_at' => (string)$r['created_at']], $rows);
+        return array_map(fn($r) => ['user_id' => $r['user_id'], 'created_at' => (string)$r['created_at']], $rows);
     }
 
     /** @return int[] IDs que ambos (a y b) siguen en común */

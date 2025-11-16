@@ -118,49 +118,76 @@ if (function_exists('mb_internal_encoding')) { @mb_internal_encoding('UTF-8'); }
 // =========================
 //  CABECERAS DE SEGURIDAD Y RENDIMIENTO
 // =========================
-// Cabeceras de seguridad
-header('X-Content-Type-Options: nosniff');
-header('Referrer-Policy: strict-origin-when-cross-origin');
+// Cabeceras de seguridad (evita enviarlas en CLI o si ya se enviaron)
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('X-Content-Type-Options: nosniff');
+    header('Referrer-Policy: strict-origin-when-cross-origin');
+}
 
 // CSP moderna y segura (reemplaza X-Frame-Options)
-header("Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';");
+// CSP: permite inline/eval en debug, sugiere endurecer en producción
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    $isDebug = (bool) config('app.debug', false);
+    $csp = $isDebug
+        ? "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';"
+        : "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; script-src 'self' https://cdn.tailwindcss.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self';";
+    header("Content-Security-Policy: $csp");
+}
 
 // Cabeceras de rendimiento y cache
-header('Cache-Control: public, max-age=3600, s-maxage=7200');
-header('Content-Type: text/html; charset=utf-8');
+if (PHP_SAPI !== 'cli' && !headers_sent()) {
+    header('Cache-Control: public, max-age=3600, s-maxage=7200');
+    header('Content-Type: text/html; charset=utf-8');
+}
 
 // Remover cabeceras problemáticas si existen
 if (function_exists('header_remove')) {
-    header_remove('X-Powered-By');
-    header_remove('X-XSS-Protection');
-    header_remove('Expires');
-    header_remove('Pragma');
+    if (PHP_SAPI !== 'cli') {
+        @header_remove('X-Powered-By');
+        @header_remove('X-XSS-Protection');
+        @header_remove('Expires');
+        @header_remove('Pragma');
+    }
 }
 
 // =========================
 //  SESIONES SEGURAS
 // =========================
-$cookie = config('app.cookie');
-$session = config('app.session');
-
-// Ajustes recomendados de sesión
-ini_set('session.use_strict_mode', '1');
-ini_set('session.cookie_httponly', '1');
-ini_set('session.use_only_cookies', '1');
-ini_set('session.gc_maxlifetime', (string) (max(300, (int)$session['lifetime_minutes']) * 60));
-
-session_name((string) $session['name']);
-session_set_cookie_params([
-    'lifetime' => (int) $session['lifetime_minutes'] * 60,
-    'path'     => '/',
-    'domain'   => '',
-    'secure'   => (bool) $cookie['secure'],
+// Config por defecto para entornos de prueba/CLI cuando no está cargada env.php
+$cookie = (array) config('app.cookie', [
+    'name'     => 'sphoria_sid',
+    'secure'   => true,
     'httponly' => true,
-    'samesite' => (string) $cookie['samesite'], // Lax/Strict/None
+    'samesite' => 'Lax',
+]);
+$session = (array) config('app.session', [
+    'name' => 'SPHORIASESSID',
+    'lifetime_minutes' => 60 * 24 * 30, // 30 días
 ]);
 
+// Ajustes de sesión solo si AÚN no está activa (evita errores en tests que inician sesión antes)
 if (session_status() !== PHP_SESSION_ACTIVE) {
-    session_start();
+    try {
+        ini_set('session.use_strict_mode', '1');
+        ini_set('session.cookie_httponly', '1');
+        ini_set('session.use_only_cookies', '1');
+        ini_set('session.gc_maxlifetime', (string) (max(300, (int)($session['lifetime_minutes'] ?? 60)) * 60));
+
+        session_name((string) ($session['name'] ?? 'SPHORIASESSID'));
+        session_set_cookie_params([
+            'lifetime' => (int) (($session['lifetime_minutes'] ?? 60) * 60),
+            'path'     => '/',
+            'domain'   => '',
+            'secure'   => (bool) ($cookie['secure'] ?? true),
+            'httponly' => true,
+            'samesite' => (string) ($cookie['samesite'] ?? 'Lax'), // Lax/Strict/None
+        ]);
+
+        session_start();
+    } catch (Throwable $e) {
+        // Si hay error con la sesión, continuar sin ella
+        error_log("Session error in bootstrap: " . $e->getMessage());
+    }
 }
 
 // Regeneración periódica para mitigar fijación de sesión
@@ -170,16 +197,8 @@ if (!isset($_SESSION['_csrf']) || !isset($_SESSION['_regen_at']) || time() > (in
 }
 
 // =========================
-//  CSRF TOKEN BÁSICO
+//  CSRF TOKEN BÁSICO - REMOVIDO (definido en helpers.php)
 // =========================
-if (!function_exists('csrf_token')) {
-    function csrf_token(): string {
-        if (empty($_SESSION['_csrf'])) {
-            $_SESSION['_csrf'] = bin2hex(random_bytes(32));
-        }
-        return (string) $_SESSION['_csrf'];
-    }
-}
 if (!function_exists('csrf_verify')) {
     function csrf_verify(?string $token): bool {
         if (!$token || empty($_SESSION['_csrf'])) return false;
@@ -212,14 +231,17 @@ if (is_file($dbcPath)) {
     require_once $dbcPath; // debe exponer función db_connect(array $dbConfig): PDO
     if (function_exists('db_connect')) {
         try {
-            $GLOBALS['app']['db'] = db_connect(config('db'));
+            // Fallback para pruebas antiguas: permite config('database')
+            $dbCfg = config('db');
+            if (!$dbCfg) { $dbCfg = config('database'); }
+            $GLOBALS['app']['db'] = db_connect($dbCfg);
         } catch (Throwable $e) {
             // Mostrar error detallado para debugging
             $errorMsg = '[DB] Conexión fallida: ' . $e->getMessage();
             error_log($errorMsg);
             
             // Si estamos en modo debug, mostrar el error completo
-            if ($debug) {
+            if ($debug && PHP_SAPI !== 'cli') {
                 echo '<div style="background: #ff5555; color: white; padding: 20px; font-family: monospace;">';
                 echo '<h2>Error de Conexión a Base de Datos</h2>';
                 echo '<p><strong>Mensaje:</strong> ' . htmlspecialchars($e->getMessage()) . '</p>';
@@ -233,7 +255,6 @@ if (is_file($dbcPath)) {
                 print_r($dbConfig);
                 echo '</pre>';
                 echo '</div>';
-                exit;
             }
             // En producción podrías redirigir a página de mantenimiento
             $GLOBALS['app']['db'] = null;

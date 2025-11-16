@@ -72,7 +72,7 @@ class Hashtag
     public static function fromRow(array $r): self
     {
         $h = new self();
-        $h->id = (int)$r['id'];
+        $h->id = $r['id'];
         $h->tag = (string)$r['tag'];
         $h->posts_count = isset($r['posts_count']) ? (int)$r['posts_count'] : 0;
         $h->created_at = (string)$r['created_at'];
@@ -117,7 +117,7 @@ class Hashtag
             // Hashtags actuales mapeados
             $rows = db_all('SELECT h.id, h.tag FROM post_hashtags ph JOIN hashtags h ON h.id = ph.hashtag_id WHERE ph.post_id = ?', [$postId]);
             $currentTags = [];
-            foreach ($rows as $r) { $currentTags[(string)$r['tag']] = (int)$r['id']; }
+            foreach ($rows as $r) { $currentTags[(string)$r['tag']] = $r['id']; }
 
             $toAdd = array_values(array_diff($new, array_keys($currentTags)));
             $toDel = array_values(array_diff(array_keys($currentTags), $new));
@@ -292,7 +292,7 @@ class Hashtag
         $t = self::normalize($tag);
         if (!$t) throw new RuntimeException('Hashtag inválido.');
         $row = db_row('SELECT id FROM hashtags WHERE tag = ? LIMIT 1', [$t]);
-        if ($row) return (int)$row['id'];
+        if ($row) return $row['id'];
         db_exec('INSERT INTO hashtags (tag, posts_count, created_at) VALUES (?, 0, ?)', [$t, now_utc()]);
         return (int)db_one('SELECT LAST_INSERT_ID()');
     }
@@ -314,8 +314,8 @@ class Hashtag
             $rows = db_all('SELECT id FROM posts WHERE id > ? ORDER BY id ASC LIMIT ?', [$lastId, $batch]);
             if (!$rows) break;
             foreach ($rows as $r) {
-                self::resyncPostMap((int)$r['id']);
-                $lastId = (int)$r['id'];
+                self::resyncPostMap($r['id']);
+                $lastId = $r['id'];
                 $count++;
             }
         }

@@ -46,10 +46,16 @@ class MessageController
             $params
         );
 
-        // Carga datos del otro usuario
-        foreach ($rows as &$r) {
-            $other = db_row('SELECT id, username, avatar, verified, membership FROM users WHERE id=?', [(int)$r['other_id']]);
-            $r['other'] = $other ?: null;
+        // Carga datos del otro usuario (optimizado para evitar N+1)
+        if (!empty($rows)) {
+            $otherIds = array_unique(array_column($rows, 'other_id'));
+            $others = db_all('SELECT id, username, avatar, verified, membership FROM users WHERE id IN (' . 
+                            implode(',', array_fill(0, count($otherIds), '?')) . ')', $otherIds);
+            $othersById = array_column($others, null, 'id');
+            
+            foreach ($rows as &$r) {
+                $r['other'] = $othersById[(int)$r['other_id']] ?? null;
+            }
         }
 
         return view('messages/inbox.php', [
@@ -118,12 +124,12 @@ class MessageController
         }
 
         $meId = auth_user_id();
-        if ((int)$target['id'] === $meId) {
+        if ($target['id'] === $meId) {
             flash('error', 'No puedes iniciar un hilo contigo mismo.');
             return redirect('/messages');
         }
 
-        $threadId = $this->getOrCreateThread($meId, (int)$target['id']);
+        $threadId = $this->getOrCreateThread($meId, $target['id']);
         return redirect('/messages/' . $threadId);
     }
 
@@ -140,12 +146,12 @@ class MessageController
         if (!$target) abort(404, 'Usuario no encontrado');
 
         $meId = auth_user_id();
-        if ((int)$target['id'] === $meId) {
+        if ($target['id'] === $meId) {
             flash('error', 'No puedes iniciar un hilo contigo mismo.');
             return redirect('/messages');
         }
 
-        $threadId = $this->getOrCreateThread($meId, (int)$target['id']);
+        $threadId = $this->getOrCreateThread($meId, $target['id']);
         return redirect('/messages/' . $threadId);
     }
 

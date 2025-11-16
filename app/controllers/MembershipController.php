@@ -15,11 +15,11 @@ class MembershipController
 
         $me = current_user();
         // Sincroniza el campo users.membership con la orden activa (por si un cron o el mock lo cambió)
-        $this->refreshUserMembership((int)$me['id']);
+        $this->refreshUserMembership($me['id']);
         $me = current_user(); // recarga
 
         $plans = $this->plans(); // desde config(plans.memberships)
-        $active = $this->currentActiveOrder((int)$me['id']);
+        $active = $this->currentActiveOrder($me['id']);
 
         return view('membership/index.php', [
             'title'      => 'Planes y beneficios',
@@ -39,10 +39,10 @@ class MembershipController
         auth_require();
 
         $me = current_user();
-        $this->refreshUserMembership((int)$me['id']);
+        $this->refreshUserMembership($me['id']);
         $me = current_user();
 
-        $active = $this->currentActiveOrder((int)$me['id']);
+        $active = $this->currentActiveOrder($me['id']);
 
         return view('profile/dashboard.php', [
             'title'  => 'Mi membresía',

@@ -343,4 +343,134 @@ if (!function_exists('json_response')) {
     }
 }
 
+// =========================
+//  HELPERS SEGUROS PARA AUTH
+// =========================
+if (!function_exists('safe_current_user')) {
+    /**
+     * Versión segura de current_user() que siempre retorna un array
+     * Previene errores fatales cuando se accede a índices de un valor null
+     */
+    function safe_current_user(): array {
+        return (array)(current_user() ?? []);
+    }
+}
+
+if (!function_exists('safe_user_id')) {
+    /**
+     * Obtiene el ID del usuario actual de forma segura
+     * Retorna 0 si no hay usuario autenticado
+     */
+    function safe_user_id(): ?string {
+        $user = safe_current_user();
+        return $user['id'] ?? null;
+    }
+}
+
+// =========================
+//  REDIRECCIÓN
+// =========================
+if (!function_exists('redirect')) {
+    function redirect(string $to): void {
+        header('Location: ' . $to);
+        exit;
+    }
+}
+
+// =========================
+//  AUTENTICACIÓN - Se definen en auth.php
+// =========================
+
+// =========================
+//  BASE DE DATOS
+// =========================
+if (!function_exists('db_one')) {
+    function db_one(string $sql, array $params = []) {
+        global $app;
+        if (!isset($app['db'])) {
+            throw new Exception('Database connection not available');
+        }
+        
+        $stmt = $app['db']->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchColumn();
+    }
+}
+
+if (!function_exists('db_row')) {
+    function db_row(string $sql, array $params = []): ?array {
+        global $app;
+        if (!isset($app['db'])) {
+            throw new Exception('Database connection not available');
+        }
+        
+        $stmt = $app['db']->prepare($sql);
+        $stmt->execute($params);
+        $result = $stmt->fetch(PDO::FETCH_ASSOC);
+        return $result ?: null;
+    }
+}
+
+if (!function_exists('db_all')) {
+    function db_all(string $sql, array $params = []): array {
+        global $app;
+        if (!isset($app['db'])) {
+            throw new Exception('Database connection not available');
+        }
+        
+        $stmt = $app['db']->prepare($sql);
+        $stmt->execute($params);
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
+}
+
+if (!function_exists('db_exec')) {
+    function db_exec(string $sql, array $params = []): bool {
+        global $app;
+        if (!isset($app['db'])) {
+            throw new Exception('Database connection not available');
+        }
+        
+        $stmt = $app['db']->prepare($sql);
+        return $stmt->execute($params);
+    }
+}
+
+// =========================
+//  FLASH MESSAGES
+// =========================
+if (!function_exists('get_flash')) {
+    function get_flash(string $key): ?string {
+        if (!isset($_SESSION['flash'][$key])) {
+            return null;
+        }
+
+        $message = $_SESSION['flash'][$key];
+        unset($_SESSION['flash'][$key]);
+        return $message;
+    }
+}
+
+if (!function_exists('get_all_flash')) {
+    function get_all_flash(): array {
+        if (!isset($_SESSION['_flash'])) {
+            return [];
+        }
+
+        $messages = $_SESSION['_flash'];
+        $_SESSION['_flash'] = [];
+        return $messages;
+    }
+}
+
+// =========================
+//  CSRF PROTECTION - Se definen en auth.php
+// =========================
+
+// =========================
+//  ABORT FUNCTIONS
+// =========================
+
+// =========================
+
 // Fin helpers.php

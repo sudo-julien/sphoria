@@ -135,10 +135,10 @@ class SearchController
 
         // Communities (por título)
         $communities = db_all(
-            'SELECT id, slug, title_es AS title, category
-               FROM communities
-              WHERE title_es LIKE ?
-              ORDER BY is_promoted DESC, title_es ASC
+            'SELECT id, slug, title AS title, category
+             FROM communities 
+              WHERE title LIKE ?
+              ORDER BY is_promoted DESC, title ASC
               LIMIT 5',
             [$prefix]
         );
@@ -202,7 +202,7 @@ class SearchController
         $sql =
             "SELECT p.id, p.title, p.images_json, p.views, p.likes, p.dislikes, p.is_promoted, p.promoted_until, p.created_at,
                     u.username, u.avatar, u.verified, u.membership,
-                    c.slug AS community_slug, c.title_es AS community_title
+                    c.slug AS community_slug, c.title AS community_title
                FROM posts p
                JOIN users u ON u.id = p.user_id
                LEFT JOIN communities c ON c.id = p.community_id
@@ -236,12 +236,12 @@ class SearchController
     {
         $w = ['1=1']; $p = [];
         if ($qLike !== null) {
-            $w[] = '(c.title_es LIKE ? OR c.desc_es LIKE ?)';
+            $w[] = '(c.title LIKE ? OR c.description LIKE ?)';
             $p[] = $qLike; $p[] = $qLike;
         }
 
         return db_all(
-            "SELECT c.id, c.slug, c.title_es AS title, c.desc_es AS description, c.category,
+            "SELECT c.id, c.slug, c.title, c.description, c.category,
                     c.is_promoted, c.promoted_until,
                     (SELECT COUNT(*) FROM posts p WHERE p.community_id = c.id AND p.status='active') AS posts_count
                FROM communities c
@@ -273,7 +273,7 @@ class SearchController
     private function popularCommunities(int $limit = 10): array
     {
         return db_all(
-            "SELECT c.id, c.slug, c.title_es AS title, c.category, c.is_promoted,
+            "SELECT c.id, c.slug, c.title, c.category, c.is_promoted,
                     (SELECT COUNT(*) FROM posts p WHERE p.community_id = c.id AND p.status='active') AS posts_count
                FROM communities c
               ORDER BY c.is_promoted DESC, posts_count DESC, c.created_at DESC

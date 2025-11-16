@@ -7,429 +7,388 @@ class PollController
 {
     /**
      * GET /polls
-     * Listado con filtros (?q=, ?type=free|paid, ?status=open|closed, ?community_id).
+     * Lista todas las encuestas activas
      */
     public function index()
     {
-        [$page, $per, $offset, $limit] = paginate(20);
+        $page = max(1, (int)($_GET['page'] ?? 1));
+        $limit = 12;
+        $offset = ($page - 1) * $limit;
 
-        $wheres = ['1=1'];
-        $params = [];
-
-        if (!empty($_GET['q'])) {
-            $q = '%' . trim((string)$_GET['q']) . '%';
-            $wheres[] = '(p.question LIKE ? OR p.opt_a LIKE ? OR p.opt_b LIKE ?)';
-            $params[] = $q; $params[] = $q; $params[] = $q;
-        }
-
-        if (!empty($_GET['type']) && in_array($_GET['type'], ['free','paid'], true)) {
-            $wheres[] = 'p.type = ?'; $params[] = $_GET['type'];
-        }
-
-        if (!empty($_GET['status']) && in_array($_GET['status'], ['open','closed'], true)) {
-            $wheres[] = 'p.status = ?'; $params[] = $_GET['status'];
-        }
-
-        if (!empty($_GET['community_id']) && ctype_digit((string)$_GET['community_id'])) {
-            $wheres[] = 'p.community_id = ?'; $params[] = (int)$_GET['community_id'];
-        }
-
-        $rows = db_all(
-            "SELECT p.id, p.question, p.opt_a, p.opt_b, p.type, p.entry_cost, p.entry_window_ends_at,
-                    p.result_due_at, p.winner, p.status, p.created_at,
-                    u.username AS creator_username, u.avatar AS creator_avatar
-               FROM polls p
-               JOIN users u ON u.id = p.creator_id
-              WHERE " . implode(' AND ', $wheres) . "
-              ORDER BY p.status='open' DESC, p.created_at DESC
-              LIMIT ? OFFSET ?",
-            array_merge($params, [$limit, $offset])
+        $polls = db_all(
+            'SELECT p.id, p.question, p.option_a, p.option_b, p.type, p.votes_a, p.votes_b, 
+                    p.total_bets, p.ends_at, p.status, p.created_at,
+                    u.username, u.avatar, u.verified, u.membership,
+                    c.title as community_title, c.slug as community_slug
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             JOIN users u ON u.id = po.user_id
+             LEFT JOIN communities c ON c.id = po.community_id
+             WHERE p.status = "active"
+             ORDER BY p.created_at DESC
+             LIMIT ? OFFSET ?',
+            [$limit, $offset]
         );
 
-        return view('polls/list.php', [
+        return view('polls/index.php', [
             'title' => 'Encuestas',
-            'rows'  => $rows,
-            'page'  => $page,
-            'per'   => $per,
+            'polls' => $polls,
+            'page' => $page
         ]);
     }
 
     /**
-     * GET /polls/{id}
-     * Detalle de encuesta, estado, entradas y si el usuario puede votar.
+     * POST /polls/{id}/vote
+     * Votar en una encuesta
      */
-    public function show(int $id)
-    {
-        $poll = $this->findPoll($id);
-        if (!$poll) abort(404, 'Encuesta no encontrada');
-
-        // Contadores por opción
-        $counts = db_row(
-            'SELECT SUM(choice="A") AS a, SUM(choice="B") AS b
-               FROM poll_entries WHERE poll_id=?',
-            [$poll['id']]
-        );
-        $counts = [
-            'a' => (int)($counts['a'] ?? 0),
-            'b' => (int)($counts['b'] ?? 0),
-        ];
-
-        // ¿El usuario ya participó?
-        $meId = auth_user_id();
-        $myEntry = null;
-        if ($meId) {
-            $myEntry = db_row('SELECT id, choice, paid FROM poll_entries WHERE poll_id=? AND user_id=?', [$poll['id'], $meId]);
-        }
-
-        // Estado temporal
-        $nowUtc = new \DateTime('now', new \DateTimeZone('UTC'));
-        $entryOpen = $poll['status'] === 'open' && $nowUtc < new \DateTime($poll['entry_window_ends_at'], new \DateTimeZone('UTC'));
-        $resultDue = new \DateTime($poll['result_due_at'], new \DateTimeZone('UTC'));
-
-        // ¿Controles admin/creator?
-        $me = current_user();
-        $canManage = $me && ($me['role'] === 'admin' || (int)$me['id'] === (int)$poll['creator_id'] || $this->isCreator($me));
-
-        // Payouts (si está cerrada)
-        $payouts = [];
-        if ($poll['status'] === 'closed') {
-            $payouts = db_all(
-                'SELECT pp.user_id, u.username, pp.amount_simulated, pp.paid_at
-                   FROM poll_payouts pp
-                   JOIN users u ON u.id = pp.user_id
-                  WHERE pp.poll_id = ?
-                  ORDER BY pp.amount_simulated DESC, u.username',
-                [$poll['id']]
-            );
-        }
-
-        return view('polls/show.php', [
-            'title'      => $poll['question'],
-            'poll'       => $poll,
-            'counts'     => $counts,
-            'myEntry'    => $myEntry,
-            'entryOpen'  => $entryOpen,
-            'resultDue'  => $resultDue,
-            'canManage'  => $canManage,
-            'payouts'    => $payouts,
-        ]);
-    }
-
-    /**
-     * GET /polls/create
-     * Formulario de creación. Gratis: cualquier usuario; Pagadas: solo Creator/Admin.
-     */
-    public function create()
-    {
-        auth_require();
-        return view('polls/create.php', [
-            'title' => 'Crear encuesta',
-        ]);
-    }
-
-    /**
-     * POST /polls
-     * Crea una encuesta.
-     * Campos esperados: question, opt_a, opt_b, type (free|paid), community_id (opcional),
-     * entry_cost (solo pagadas), entry_window_ends_at (local tz), result_due_at (local tz).
-     */
-    public function store()
+    public function vote(string $id)
     {
         auth_require();
         csrf_require_post();
 
-        $me = current_user();
-        $question = trim($_POST['question'] ?? '');
-        $optA = trim($_POST['opt_a'] ?? '');
-        $optB = trim($_POST['opt_b'] ?? '');
-        $type = strtolower(trim($_POST['type'] ?? 'free'));
-        $community_id = isset($_POST['community_id']) && $_POST['community_id'] !== '' ? (int)$_POST['community_id'] : null;
-        $entry_cost = (float)($_POST['entry_cost'] ?? 0);
-        $entry_ends_local = trim($_POST['entry_window_ends_at'] ?? '');
-        $result_due_local = trim($_POST['result_due_at'] ?? '');
+        $userId = auth_user_id();
+        $option = $_POST['option'] ?? '';
+        $betAmount = (float)($_POST['bet_amount'] ?? 0);
 
-        // Reglas de negocio (con defaults si faltan configs)
-        $maxEntryHours = (int)(config('plans.polls.max_entry_window_hours') ?? 72);
-        $maxResultDays = (int)(config('plans.polls.max_result_due_days') ?? 14);
-        $minPaidCost   = (float)(config('plans.polls.min_paid_cost') ?? 1.0);
-
-        $errors = [];
-        if (mb_strlen($question) < 6 || mb_strlen($question) > 180) $errors[] = 'La pregunta debe tener entre 6 y 180 caracteres.';
-        if ($optA === '' || $optB === '' || $optA === $optB) $errors[] = 'Debes definir dos opciones distintas (A y B).';
-        if (!in_array($type, ['free','paid'], true)) $errors[] = 'Tipo de encuesta inválido.';
-        if ($type === 'paid' && !$this->canCreatePaid($me)) $errors[] = 'Solo creadores o administradores pueden crear encuestas pagadas.';
-        if ($type === 'paid' && $entry_cost < $minPaidCost) $errors[] = 'El costo de entrada es muy bajo.';
-
-        // Validación de fechas (se asume input en la TZ de la app; se guarda en UTC)
-        $tz = new \DateTimeZone(config('app.timezone') ?? 'America/Mexico_City');
-        $nowLocal = new \DateTime('now', $tz);
-
-        try {
-            $entryEnds = $entry_ends_local ? new \DateTime($entry_ends_local, $tz) : (clone $nowLocal)->modify('+24 hours');
-            $resultDue = $result_due_local ? new \DateTime($result_due_local, $tz) : (clone $entryEnds)->modify('+48 hours');
-        } catch (\Throwable $e) {
-            $errors[] = 'Formato de fecha inválido.';
-            $entryEnds = (clone $nowLocal)->modify('+24 hours');
-            $resultDue = (clone $entryEnds)->modify('+48 hours');
+        if (!in_array($option, ['A', 'B'])) {
+            return json_response(['error' => 'Opción inválida'], 400);
         }
 
-        if ($entryEnds <= $nowLocal) $errors[] = 'La ventana de entrada debe estar en el futuro.';
-        if ($entryEnds > (clone $nowLocal)->modify('+' . $maxEntryHours . ' hours')) $errors[] = 'La ventana de entrada excede el máximo permitido.';
-        if ($resultDue <= $entryEnds) $errors[] = 'La fecha de resultado debe ser posterior al cierre de entradas.';
-        if ($resultDue > (clone $entryEnds)->modify('+' . $maxResultDays . ' days')) $errors[] = 'La fecha de resultado excede el máximo permitido.';
-
-        // Comunidad (si viene)
-        if ($community_id !== null) {
-            $exists = (int) db_one('SELECT COUNT(*) FROM communities WHERE id=?', [$community_id]);
-            if ($exists === 0) $errors[] = 'La comunidad seleccionada no existe.';
-        }
-
-        if (!empty($errors)) {
-            flash('error', implode(' ', $errors));
-            $_SESSION['_old_poll'] = $_POST;
-            return redirect('/polls/create');
-        }
-
-        // Convertir a UTC para guardar
-        $entryEnds->setTimezone(new \DateTimeZone('UTC'));
-        $resultDue->setTimezone(new \DateTimeZone('UTC'));
-
-        db_exec(
-            'INSERT INTO polls (creator_id, community_id, question, opt_a, opt_b, type, entry_cost, entry_window_ends_at, result_due_at, winner, status, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, "open", NOW())',
-            [
-                $me['id'],
-                $community_id,
-                $question,
-                $optA,
-                $optB,
-                $type,
-                $type === 'paid' ? $entry_cost : 0,
-                $entryEnds->format('Y-m-d H:i:s'),
-                $resultDue->format('Y-m-d H:i:s'),
-            ]
-        );
-
-        flash('success', 'Encuesta creada.');
-        return redirect('/polls');
-    }
-
-    /**
-     * POST /polls/{id}/enter
-     * Entrar/votar en una encuesta. Gratis: registra directamente.
-     * Pagadas: redirige al endpoint mock /api/pay_poll_entry.php
-     */
-    public function enter(int $id)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $poll = $this->findPoll($id);
-        if (!$poll || $poll['status'] !== 'open') abort(404);
-
-        $choice = strtoupper(trim($_POST['choice'] ?? ''));
-        if (!in_array($choice, ['A','B'], true)) return $this->jsonOrBack(['ok' => false, 'error' => 'Opción inválida.']);
-
-        // ¿Sigue abierta la ventana de entrada?
-        $now = new \DateTime('now', new \DateTimeZone('UTC'));
-        if ($now >= new \DateTime($poll['entry_window_ends_at'], new \DateTimeZone('UTC'))) {
-            return $this->jsonOrBack(['ok' => false, 'error' => 'La ventana de entrada ya cerró.']);
-        }
-
-        $meId = auth_user_id();
-        $existing = db_row('SELECT id, choice, paid FROM poll_entries WHERE poll_id=? AND user_id=?', [$poll['id'], $meId]);
-
-        if ($poll['type'] === 'free') {
-            // Insertar o actualizar elección mientras esté abierta
-            if (!$existing) {
-                db_exec('INSERT INTO poll_entries (poll_id, user_id, choice, paid, created_at) VALUES (?,?,?,?,NOW())',
-                    [$poll['id'], $meId, $choice, 1] // paid=1 por conveniencia (no hay cobro real)
-                );
-            } else {
-                db_exec('UPDATE poll_entries SET choice=?, created_at=NOW() WHERE id=?', [$choice, $existing['id']]);
-            }
-            return $this->jsonOrBack(['ok' => true, 'type' => 'free', 'choice' => $choice]);
-        }
-
-        // Pagadas → redirigir al endpoint mock (hará el insert con paid=1 al “pagar”)
-        $qs = '?poll_id=' . urlencode((string)$poll['id']) . '&choice=' . urlencode($choice);
-        return redirect('/api/pay_poll_entry.php' . $qs);
-    }
-
-    /**
-     * POST /polls/{id}/close
-     * Cierra una encuesta y (opcional) define el ganador A|B.
-     * Solo Admin o el creador (o rol Creator).
-     */
-    public function close(int $id)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $poll = $this->findPoll($id);
-        if (!$poll || $poll['status'] !== 'open') abort(404);
-
-        $me = current_user();
-        if (!$this->canManagePoll($poll, $me)) abort(403);
-
-        $winner = strtoupper(trim($_POST['winner'] ?? ''));
-        if ($winner !== '' && !in_array($winner, ['A','B'], true)) {
-            flash('error', 'Ganador inválido.');
-            return redirect('/polls/' . $poll['id']);
-        }
-
-        db_exec(
-            'UPDATE polls SET status="closed", winner = NULLIF(?, ""), updated_at=NOW() WHERE id=?',
-            [$winner, $poll['id']]
-        );
-
-        flash('success', 'Encuesta cerrada.');
-        return redirect('/polls/' . $poll['id']);
-    }
-
-    /**
-     * POST /polls/{id}/settle
-     * Genera payouts simulados (solo pagadas) según ganador.
-     * Reparte por partes iguales el **pozo de perdedores** entre los ganadores.
-     * (Si no hay ganadores o no hay perdedores, no crea payouts.)
-     */
-    public function settle(int $id)
-    {
-        auth_require();
-        csrf_require_post();
-
-        $poll = $this->findPoll($id);
-        if (!$poll || $poll['status'] !== 'closed') abort(404);
-
-        $me = current_user();
-        if (!$this->canManagePoll($poll, $me)) abort(403);
-
-        if ($poll['type'] !== 'paid') {
-            flash('error', 'Solo se liquidan encuestas pagadas.');
-            return redirect('/polls/' . $poll['id']);
-        }
-
-        if (!in_array($poll['winner'], ['A','B'], true)) {
-            flash('error', 'Define un ganador antes de liquidar.');
-            return redirect('/polls/' . $poll['id']);
-        }
-
-        $created = $this->settlePayouts($poll);
-        if ($created === 0) {
-            flash('warning', 'No se generaron payouts (sin ganadores o sin perdedores).');
-        } else {
-            flash('success', "Payouts generados: {$created}.");
-        }
-        return redirect('/polls/' . $poll['id']);
-    }
-
-    /* =============================== Helpers =============================== */
-
-    private function findPoll(int $id): ?array
-    {
-        $row = db_row(
-            'SELECT p.*, u.username AS creator_username
-               FROM polls p
-               JOIN users u ON u.id = p.creator_id
-              WHERE p.id = ?',
+        // Obtener encuesta
+        $poll = db_row(
+            "SELECT p.*, po.title as post_title, po.user_id as post_author_id
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             WHERE p.id = ? AND p.status = 'active'",
             [$id]
         );
-        return $row ?: null;
-    }
 
-    private function canCreatePaid(array $user): bool
-    {
-        return $user['role'] === 'admin' || $this->isCreator($user);
-    }
+        if (!$poll) {
+            return json_response(['error' => 'Encuesta no encontrada'], 404);
+        }
 
-    private function canManagePoll(array $poll, array $user): bool
-    {
-        return $user['role'] === 'admin' || (int)$user['id'] === (int)$poll['creator_id'] || $this->isCreator($user);
-    }
+        // Verificar que no haya expirado
+        if ($poll['ends_at'] && strtotime($poll['ends_at']) <= time()) {
+            return json_response(['error' => 'La encuesta ha expirado'], 400);
+        }
 
-    private function isCreator(array $user): bool
-    {
-        // Campo booleano "creator" o role adicional segun tu esquema
-        return !empty($user['creator']) || ($user['role'] ?? '') === 'creator';
+        // Verificar si ya votó
+        $existingVote = db_row(
+            "SELECT id, option, bet_amount FROM poll_votes WHERE poll_id = ? AND user_id = ?",
+            [$id, $userId]
+        );
+
+        if ($existingVote) {
+            return json_response(['error' => 'Ya has votado en esta encuesta'], 400);
+        }
+
+        // Para encuestas pagas, validar apuesta
+        if ($poll['type'] === 'paid') {
+            if ($betAmount <= 0) {
+                return json_response(['error' => 'Debes apostar una cantidad válida'], 400);
+            }
+
+            // Verificar balance de usuario (implementar según sistema de tokens)
+            $userBalance = $this->getUserTokenBalance($userId);
+            if ($userBalance < $betAmount) {
+                return json_response(['error' => 'Balance insuficiente'], 400);
+            }
+        }
+
+        try {
+            // Registrar voto
+            db_exec(
+                "INSERT INTO poll_votes (poll_id, user_id, option, bet_amount, created_at) 
+                 VALUES (?, ?, ?, ?, ?)",
+                [$id, $userId, $option, $betAmount, now_utc()]
+            );
+
+            // Actualizar conteos
+            $votesField = $option === 'A' ? 'votes_a' : 'votes_b';
+            db_exec("UPDATE polls SET {$votesField} = {$votesField} + 1 WHERE id = ?", [$id]);
+
+            // Si es apuesta, bloquear tokens
+            if ($poll['type'] === 'paid' && $betAmount > 0) {
+                $this->lockUserTokens($userId, $betAmount, $id);
+            }
+
+            // Obtener nuevos porcentajes
+            $updatedPoll = db_row("SELECT votes_a, votes_b FROM polls WHERE id = ?", [$id]);
+            $totalVotes = $updatedPoll['votes_a'] + $updatedPoll['votes_b'];
+            
+            $percentA = $totalVotes > 0 ? round(($updatedPoll['votes_a'] / $totalVotes) * 100, 1) : 0;
+            $percentB = $totalVotes > 0 ? round(($updatedPoll['votes_b'] / $totalVotes) * 100, 1) : 0;
+
+            return json_response([
+                'success' => true,
+                'message' => 'Voto registrado exitosamente',
+                'votes_a' => $updatedPoll['votes_a'],
+                'votes_b' => $updatedPoll['votes_b'],
+                'percent_a' => $percentA,
+                'percent_b' => $percentB
+            ]);
+
+        } catch (Exception $e) {
+            error_log("Error voting in poll: " . $e->getMessage());
+            return json_response(['error' => 'Error al registrar voto'], 500);
+        }
     }
 
     /**
-     * Cálculo de payouts simulados:
-     * - Total perdedores = entradas de la opción NO ganadora.
-     * - Pozo = perdedores * entry_cost.
-     * - Cada ganador recibe: pozo / ganadores (a partes iguales).
-     * - Si no hay ganadores o no hay perdedores → 0 payouts.
-     *
-     * Nota: En este modelo **no** devolvemos la apuesta original al ganador
-     * (puedes cambiarlo sumando entry_cost a cada pago si lo deseas).
+     * POST /polls/{id}/end
+     * Finalizar encuesta y distribuir recompensas
      */
-    private function settlePayouts(array $poll): int
+    public function end(string $id)
     {
-        if ($poll['type'] !== 'paid' || !in_array($poll['winner'], ['A','B'], true)) return 0;
+        auth_require();
+        csrf_require_post();
 
-        $winnerOpt = $poll['winner'];
-        $loserOpt  = $winnerOpt === 'A' ? 'B' : 'A';
+        $userId = auth_user_id();
 
-        // ¿Ya existen payouts?
-        $already = (int) db_one('SELECT COUNT(*) FROM poll_payouts WHERE poll_id=?', [$poll['id']]);
-        if ($already > 0) return 0;
-
-        $entryCost = (float)$poll['entry_cost'];
-
-        // Conteos
-        $counts = db_row(
-            'SELECT SUM(choice="A") AS a, SUM(choice="B") AS b FROM poll_entries WHERE poll_id=? AND paid=1',
-            [$poll['id']]
-        );
-        $winnersCount = (int)($counts[strtolower($winnerOpt)] ?? 0);
-        $losersCount  = (int)($counts[strtolower($loserOpt)]  ?? 0);
-
-        if ($winnersCount === 0 || $losersCount === 0) return 0;
-
-        $pot = $losersCount * $entryCost;
-        $perWinner = $winnersCount > 0 ? ($pot / $winnersCount) : 0.0;
-
-        // Crear payouts
-        $winners = db_all(
-            'SELECT user_id FROM poll_entries WHERE poll_id=? AND choice=? AND paid=1',
-            [$poll['id'], $winnerOpt]
+        // Obtener encuesta
+        $poll = db_row(
+            "SELECT p.*, po.user_id as post_author_id
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             WHERE p.id = ? AND p.status = 'active'",
+            [$id]
         );
 
-        $created = 0;
-        db_tx(function () use ($winners, $perWinner, $poll, &$created) {
-            foreach ($winners as $w) {
-                db_exec(
-                    'INSERT INTO poll_payouts (poll_id, user_id, amount_simulated, paid_at)
-                     VALUES (?, ?, ?, NULL)',
-                    [$poll['id'], $w['user_id'], round($perWinner, 6)]
-                );
-                $created++;
-            }
-        });
-
-        return $created;
-    }
-
-    private function wantsJson(): bool
-    {
-        $h = $_SERVER['HTTP_ACCEPT'] ?? '';
-        $xhr = $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '';
-        return str_contains($h, 'application/json') || strcasecmp($xhr, 'XMLHttpRequest') === 0;
-    }
-
-    private function jsonOrBack(array $payload)
-    {
-        if ($this->wantsJson()) return json($payload);
-
-        if (($payload['ok'] ?? false) === true) {
-            flash('success', $payload['msg'] ?? 'Acción realizada.');
-        } else {
-            flash('error', $payload['error'] ?? 'No se pudo completar la acción.');
+        if (!$poll) {
+            return json_response(['error' => 'Encuesta no encontrada'], 404);
         }
 
-        $ref = $_SERVER['HTTP_REFERER'] ?? '/polls';
-        $url = parse_url($ref);
-        $safe = $ref && isset($url['path']) ? $url['path'] . (isset($url['query']) ? '?' . $url['query'] : '') : '/polls';
-        return redirect($safe);
+        // Solo el autor del post puede finalizar
+        if ($poll['post_author_id'] !== $userId) {
+            return json_response(['error' => 'No tienes permisos para finalizar esta encuesta'], 403);
+        }
+
+        try {
+            // Marcar como finalizada
+            db_exec("UPDATE polls SET status = 'ended', ended_at = ? WHERE id = ?", [now_utc(), $id]);
+
+            // Si es encuesta paga, distribuir recompensas
+            if ($poll['type'] === 'paid') {
+                $this->distributeRewards($id);
+            }
+
+            return json_response([
+                'success' => true,
+                'message' => 'Encuesta finalizada exitosamente'
+            ]);
+
+        } catch (Exception $e) {
+            error_log("Error ending poll: " . $e->getMessage());
+            return json_response(['error' => 'Error al finalizar encuesta'], 500);
+        }
+    }
+
+    /**
+     * GET /polls/{id}/results
+     * Obtener resultados de encuesta
+     */
+    public function results(string $id)
+    {
+        $poll = db_row(
+            "SELECT p.*, po.title as post_title, u.username as post_author
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             JOIN users u ON u.id = po.user_id
+             WHERE p.id = ?",
+            [$id]
+        );
+
+        if (!$poll) {
+            return abort(404);
+        }
+
+        // Obtener votos detallados
+        $votes = db_all(
+            "SELECT pv.option, pv.bet_amount, pv.created_at, u.username, u.avatar
+             FROM poll_votes pv
+             JOIN users u ON u.id = pv.user_id
+             WHERE pv.poll_id = ?
+             ORDER BY pv.created_at DESC",
+            [$id]
+        );
+
+        // Calcular estadísticas
+        $totalVotes = $poll['votes_a'] + $poll['votes_b'];
+        $totalBets = array_sum(array_column($votes, 'bet_amount'));
+        
+        $percentA = $totalVotes > 0 ? round(($poll['votes_a'] / $totalVotes) * 100, 1) : 0;
+        $percentB = $totalVotes > 0 ? round(($poll['votes_b'] / $totalVotes) * 100, 1) : 0;
+
+        return view('polls/results.php', [
+            'title' => 'Resultados de Encuesta',
+            'poll' => $poll,
+            'votes' => $votes,
+            'stats' => [
+                'total_votes' => $totalVotes,
+                'total_bets' => $totalBets,
+                'percent_a' => $percentA,
+                'percent_b' => $percentB
+            ]
+        ]);
+    }
+
+    /**
+     * Distribuir recompensas de encuesta
+     */
+    private function distributeRewards(string $pollId): void
+    {
+        // Obtener todos los votos
+        $votes = db_all(
+            "SELECT user_id, option, bet_amount 
+             FROM poll_votes 
+             WHERE poll_id = ?",
+            [$pollId]
+        );
+
+        if (empty($votes)) {
+            return;
+        }
+
+        // Determinar opción ganadora
+        $poll = db_row("SELECT votes_a, votes_b FROM polls WHERE id = ?", [$pollId]);
+        $winningOption = $poll['votes_a'] > $poll['votes_b'] ? 'A' : 'B';
+        
+        // Separar ganadores y perdedores
+        $winners = array_filter($votes, fn($vote) => $vote['option'] === $winningOption);
+        $losers = array_filter($votes, fn($vote) => $vote['option'] !== $winningOption);
+
+        $totalLoserBets = array_sum(array_column($losers, 'bet_amount'));
+        $totalWinnerBets = array_sum(array_column($winners, 'bet_amount'));
+
+        if ($totalLoserBets > 0) {
+            // Distribuir 90% a ganadores, 10% a perdedores
+            $winnerPool = $totalLoserBets * 0.9;
+            $loserPool = $totalLoserBets * 0.1;
+
+            // Distribuir entre ganadores proporcionalmente
+            foreach ($winners as $winner) {
+                $proportion = $totalWinnerBets > 0 ? $winner['bet_amount'] / $totalWinnerBets : 1 / count($winners);
+                $reward = $winnerPool * $proportion;
+                
+                $this->addUserTokens($winner['user_id'], $reward, "Recompensa de encuesta ganadora #{$pollId}");
+            }
+
+            // Devolver 10% a perdedores
+            foreach ($losers as $loser) {
+                $proportion = $totalLoserBets > 0 ? $loser['bet_amount'] / $totalLoserBets : 1 / count($losers);
+                $refund = $loserPool * $proportion;
+                
+                $this->addUserTokens($loser['user_id'], $refund, "Reembolso parcial de encuesta #{$pollId}");
+            }
+        }
+
+        // Registrar distribución
+        db_exec(
+            "INSERT INTO poll_distributions (poll_id, winning_option, total_pool, winner_pool, loser_pool, created_at) 
+             VALUES (?, ?, ?, ?, ?, ?)",
+            [
+                $pollId,
+                $winningOption,
+                $totalLoserBets,
+                $winnerPool,
+                $loserPool,
+                now_utc()
+            ]
+        );
+    }
+
+    /**
+     * Obtener balance de tokens del usuario
+     */
+    private function getUserTokenBalance(string $userId): float
+    {
+        $balance = db_one(
+            "SELECT COALESCE(SUM(amount), 0) FROM user_tokens 
+             WHERE user_id = ? AND status = 'active'",
+            [$userId]
+        );
+        
+        return (float)$balance;
+    }
+
+    /**
+     * Bloquear tokens del usuario
+     */
+    private function lockUserTokens(string $userId, float $amount, string $pollId): void
+    {
+        db_exec(
+            "INSERT INTO user_tokens (user_id, amount, type, status, reference_id, created_at) 
+             VALUES (?, ?, 'locked', 'active', ?, ?)",
+            [$userId, -$amount, $pollId, now_utc()]
+        );
+    }
+
+    /**
+     * Agregar tokens al usuario
+     */
+    private function addUserTokens(string $userId, float $amount, string $description): void
+    {
+        db_exec(
+            "INSERT INTO user_tokens (user_id, amount, type, description, status, created_at) 
+             VALUES (?, ?, 'reward', ?, 'active', ?)",
+            [$userId, $amount, $description, now_utc()]
+        );
+    }
+
+    /**
+     * GET /polls/my
+     * Mis encuestas
+     */
+    public function my()
+    {
+        auth_require();
+        
+        $userId = auth_user_id();
+        
+        $polls = db_all(
+            "SELECT p.*, po.title as post_title, po.views, po.likes,
+                    COUNT(pv.id) as total_votes, SUM(pv.bet_amount) as total_bets
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             LEFT JOIN poll_votes pv ON pv.poll_id = p.id
+             WHERE po.user_id = ?
+             GROUP BY p.id
+             ORDER BY p.created_at DESC",
+            [$userId]
+        );
+
+        return view('polls/my.php', [
+            'title' => 'Mis Encuestas',
+            'polls' => $polls
+        ]);
+    }
+
+    /**
+     * GET /polls/participated
+     * Encuestas en las que participé
+     */
+    public function participated()
+    {
+        auth_require();
+        
+        $userId = auth_user_id();
+        
+        $polls = db_all(
+            "SELECT p.*, po.title as post_title, po.views, po.likes,
+                    pv.option as my_vote, pv.bet_amount as my_bet,
+                    COUNT(pv2.id) as total_votes, SUM(pv2.bet_amount) as total_bets
+             FROM polls p
+             JOIN posts po ON po.id = p.post_id
+             JOIN poll_votes pv ON pv.poll_id = p.id AND pv.user_id = ?
+             LEFT JOIN poll_votes pv2 ON pv2.poll_id = p.id
+             GROUP BY p.id
+             ORDER BY pv.created_at DESC",
+            [$userId]
+        );
+
+        return view('polls/participated.php', [
+            'title' => 'Encuestas Participadas',
+            'polls' => $polls
+        ]);
     }
 }

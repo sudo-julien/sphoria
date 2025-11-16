@@ -167,7 +167,7 @@ class RewardController
 
         if (empty($rows)) return $this->jsonOrBack(['ok'=>true,'msg'=>'No hay períodos elegibles.']);
 
-        $ids = array_map(fn($r) => (int)$r['id'], $rows);
+        $ids = array_map(fn($r) => $r['id'], $rows);
         [$inIds, $pIds] = db_in($ids);
 
         db_exec('UPDATE ad_rewards SET status="requested", requested_at=UTC_TIMESTAMP() WHERE id IN ' . $inIds, $pIds);
@@ -263,7 +263,7 @@ class RewardController
         if ($me['role'] === 'admin') return;
 
         // ¿Es su perfil?
-        if ((int)$me['id'] === $ownerId) return;
+        if ($me['id'] === $ownerId) return;
 
         // ¿Administra la comunidad con ese ID?
         $isOwner = (int) db_one('SELECT COUNT(*) FROM communities WHERE id=? AND owner_id=?', [$ownerId, $me['id']]) > 0;
@@ -309,7 +309,7 @@ class RewardController
              SELECT ca.community_id AS id FROM community_admins ca WHERE ca.user_id = ?',
             [$userId, $userId]
         );
-        return array_map(fn($r) => (int)$r['id'], $rows ?: []);
+        return array_map(fn($r) => $r['id'], $rows ?: []);
     }
 
     private function wantsJson(): bool

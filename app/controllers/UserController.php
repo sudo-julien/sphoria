@@ -79,8 +79,43 @@ class UserController
         return view('profile/dashboard.php', [
             'title'        => 'Mi panel',
             'user'         => $me,
-            'stats'        => compact('posts_cnt', 'views_cnt', 'followers', 'following'),
+            'stats'        => [
+                'posts' => $posts_cnt,
+                'comments' => 0, // Por ahora no hay comentarios
+                'views' => $views_cnt,
+                'followers' => $followers,
+                'following' => $following
+            ],
             'recent_posts' => $recent_posts,
+        ]);
+    }
+
+    /**
+     * GET /notifications
+     * Página de notificaciones del usuario.
+     */
+    public function notifications()
+    {
+        auth_require();
+        
+        $me = current_user();
+        
+        // Por ahora, mostrar notificaciones básicas
+        $notifications = [
+            [
+                'id' => 1,
+                'type' => 'welcome',
+                'title' => '¡Bienvenido a Sphoria!',
+                'message' => 'Tu cuenta ha sido creada exitosamente.',
+                'created_at' => now_utc(),
+                'read' => false
+            ]
+        ];
+        
+        return view('profile/notifications.php', [
+            'title' => 'Notificaciones',
+            'user' => $me,
+            'notifications' => $notifications
         ]);
     }
 
@@ -197,7 +232,7 @@ class UserController
         $target = $this->findByUsername($username);
         if (!$target) abort(404);
         $me_id = auth_user_id();
-        if ($me_id === (int)$target['id']) return $this->jsonOrBack(['ok' => false, 'error' => 'No puedes seguirte a ti mismo.']);
+        if ($me_id === $target['id']) return $this->jsonOrBack(['ok' => false, 'error' => 'No puedes seguirte a ti mismo.']);
 
         // Inserta si no existe ya
         db_exec('INSERT IGNORE INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, NOW())', [$me_id, $target['id']]);
@@ -304,7 +339,7 @@ class UserController
         $me = current_user();
         if (!$me) abort(403);
         if ($me['role'] === 'admin') return;
-        if ((int)$me['id'] !== (int)$owner_id) abort(403, 'No tienes permiso para editar este perfil.');
+        if ($me['id'] !== (int)$owner_id) abort(403, 'No tienes permiso para editar este perfil.');
     }
 
     private function collectLinksFromRequest(array $links): array

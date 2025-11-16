@@ -4,7 +4,8 @@ http_response_code(405);
 
 // --- Helpers (Placeholders si este archivo es independiente) ---
 function e($string) { return htmlspecialchars($string, ENT_QUOTES, 'UTF-8'); }
-function asset($path) { return '/' . ltrim($path, '/'); }
+// Alinear con la convención global: todos los assets viven bajo /assets/
+function asset($path) { return '/assets/' . ltrim($path, '/'); }
 ?>
 <!doctype html>
 <html lang="es">
